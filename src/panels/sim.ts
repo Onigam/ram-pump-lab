@@ -17,10 +17,9 @@ import { num, t, tf, type UiKey } from '../i18n/ui';
 import { FIG } from '../data/parts/site';
 import type { RamSim, TuneTask } from '../sim/engine';
 import { WAVE_SPEED } from '../sim/physics';
-import { CYCLE_PHASES, PRESET_IDS, RANGES, SCENARIO_IDS, SOURCE_FLOW_TODAY, VALVE_SETTINGS } from '../sim/presets';
+import { CYCLE_PHASES, PRESET_IDS, RANGES, SCENARIO_IDS, VALVE_SETTINGS, presetParams } from '../sim/presets';
 import { nearestPipeSize, PIPE_SIZES, sizeRam, TYPICAL_ETA, type PipeSizeId, type SizingWarning } from '../sim/sizing';
 import type { TunedValve } from '../sim/tune';
-import { SITE } from '../three/dims';
 import type {
   CyclePhase,
   Means,
@@ -50,6 +49,21 @@ import {
   type CurveJob,
   type ReadoutDef,
 } from './model';
+
+/** What makes the running ram the video's own, stroke and weight apart (those are what the search changes). */
+const VIDEO_RAM = [
+  'fall',
+  'driveLength',
+  'driveDiameter',
+  'pipeMaterial',
+  'deliveryHead',
+  'deliveryLength',
+  'sourceFlow',
+  'valve',
+  'chamberVolume',
+  'waterLogged',
+  'snifterBlocked',
+] as const;
 
 // Simulation mode, in the order a visitor needs it: what the panel is for, the story of the video (the three valves),
 // the status of the ram, « tune the valve to the spring », the cycle step by step (freeze a phase, one whole stroke
@@ -614,20 +628,14 @@ export class SimPanel implements PanelController {
       return;
     }
     const done = { ...setting, d: num(said), head: num(head), q: num(found.driveFlow, 2), src: num(source, 1) };
-    // on the video's own site, set the model's figure beside what the real ram does
-    const real = FIG.perDay[0];
-    const videoSite =
-      params.fall === SITE.fall && head === SITE.deliveryHead && source === SOURCE_FLOW_TODAY && said > real;
+    // on the video's own site and ram (only stroke and weight differ), say why the model beats the real figure
+    const video = presetParams('valve-1');
+    const videoRam = VIDEO_RAM.every((k) => params[k] === video[k]);
+    const videoSite = videoRam && said > FIG.perDay[0];
     fill(
       this.tuneNote,
       callout(true, tf('tuneDone', done)),
-      videoSite
-        ? h(
-            'p',
-            { class: 'hint' },
-            tf('tuneAboveReal', { real: num(real), head: num(head), q0: num(FIG.drive1[0], FIG.drive1[1]) }),
-          )
-        : null,
+      videoSite ? h('p', { class: 'hint' }, tf('tuneAboveReal', { q0: num(FIG.drive1[0], FIG.drive1[1]) })) : null,
     );
   }
 

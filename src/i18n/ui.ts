@@ -155,8 +155,8 @@ const LAB = {
     'Set: stroke {s} mm, weight {w} g. In the model, {d} L a day at {head} m, taking {q} L/min of the spring’s {src} L/min.',
   ],
   tuneAboveReal: [
-    'Le bélier réel, lui, refoule environ {real} L par jour à {head} m. Le modèle annonce plus parce que ce réglage prend toute la source (le réglage d’ouverture en prend {q0} L/min) et qu’une course plus longue, avec un poids plus léger, y perd moins. Personne ne l’a essayé sur ce bélier : le modèle n’a été calé que sur les réglages de la vidéo.',
-    'The real ram delivers about {real} L a day at {head} m. The model gives more because this setting takes the whole spring (the opening setting takes {q0} L/min) and, in the model, a longer stroke with a lighter weight loses less. Nobody has tried it on this ram: the model was only matched to the video’s own settings.',
+    'C’est plus que le bélier réel, parce que ce réglage prend toute la source (le réglage d’ouverture en prend {q0} L/min) et que, dans le modèle, une course plus longue avec un poids plus léger perd moins.',
+    'That is more than the real ram, because this setting takes the whole spring (the opening setting takes {q0} L/min) and, in the model, a longer stroke with a lighter weight loses less.',
   ],
   tuneStopped: [
     'Réglé : course {s} mm, poids {w} g. Le bélier est arrêté : son refoulé s’affichera quand il repartira.',

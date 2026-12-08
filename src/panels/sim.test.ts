@@ -591,11 +591,18 @@ describe('what the review of 8/12 found in the panel', { timeout: 60000 }, () =>
     const f = at();
     press(f, 'tuneAction');
     run(f);
-    expect(text(f)).toContain('The real ram delivers about 500 L a day at 65 m');
+    // the real figure is said once, under the button; the answer only says why the model gives more
+    expect(text(f).split('500 L a day there')).toHaveLength(2);
+    expect(text(f)).toContain('That is more than the real ram');
+    expect(text(f).split('never tried on that ram')).toHaveLength(2);
+    const shortPipe = at({ driveLength: 8 });
+    press(shortPipe, 'tuneAction');
+    run(shortPipe);
+    expect(text(shortPipe)).not.toContain('That is more than the real ram');
     const higher = at({ deliveryHead: 86 });
     press(higher, 'tuneAction');
     run(higher);
-    expect(text(higher)).not.toContain('The real ram delivers about');
+    expect(text(higher)).not.toContain('That is more than the real ram');
     expect(has(higher, 'tuneHint')).toBe(true);
   });
 
