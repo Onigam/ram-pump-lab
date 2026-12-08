@@ -900,8 +900,8 @@ export const RAM_PARTS: PartInfo[] = [
       `**Typical failure.** Stuck half closed, or closed by mistake after a job: the ram strikes and delivers nothing, the gauge climbs above its usual ${en(DERIVED.deliveryBar, 1)} bar and nothing reaches the water tower; a valve that leaks past the ball lets the pipe empty slowly.\n\n**How to check.** Look at the handle: in line with the pipe, the valve is open; also look at the gauge and at the arrival at the tower: a high gauge and nothing at the tower signal V3 shut or pipe blocked.\n\n**Maintenance.** Operate it through its full travel once a year so that it does not seize, and retighten the gland if it weeps.`,
     ),
     tip: l(
-      'Ne la laissez pas fermée quand le bélier tourne : il continuerait à frapper sans rien refouler, comme dans le scénario « Refoulement trop haut ».',
-      'Do not leave it shut while the ram runs: it would keep striking and deliver nothing, as in the “Delivery head too high” scenario.',
+      'Ne la laissez pas fermée quand le bélier tourne : il continuerait à frapper sans rien refouler, comme dans le scénario « Trop haut pour ce réglage ».',
+      'Do not leave it shut while the ram runs: it would keep striking and deliver nothing, as in the “Too high for this setting” scenario.',
     ),
     design: l(
       `Une vanne dédiée évite de vider 300 m de conduite chaque fois qu’on ouvre le bélier : la remplir coûte environ ${fr(DERIVED.pipeLitres)} L, soit trois heures de travail du bélier.`,

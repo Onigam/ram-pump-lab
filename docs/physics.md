@@ -230,7 +230,7 @@ of steel's 6.7 (a model result: the rate falls to 91 and each stroke passes less
 
 | Drive pipe (valve n°1, h = 7.5 m) | a (m/s) | strokes/min | Q (L/min) | peak (bar) | delivered at H = 65 m | highest head that still delivers |
 | --------------------------------- | ------- | ----------- | --------- | ---------- | --------------------- | -------------------------------- |
-| steel                             | 900     | 109         | 6.7       | 6.5        | 500 L/day             | ≈ 86 m (H/h ≈ 11.4)              |
+| steel                             | 900     | 109         | 6.7       | 6.5        | 500 L/day             | ≈ 86 m (H/h ≈ 11.5)              |
 | PVC (the scenario)                | 500     | 91          | 3.2       | 5.1        | 0                     | ≈ 50 m (H/h = 6.7)               |
 | polyethylene                      | 350     | 82          | 3.0       | 3.8        | 0                     | ≈ 35 m (H/h = 4.7)               |
 
@@ -336,10 +336,16 @@ conversions, the length and ratio rules, K18, and the K8 ↔ K21 sanity check ag
   and falls beyond (0.39 at 37.5 m = 5 × h, 0.34 at 50 m; 428 L/day and 59 strokes/min at 37.5 m): the valve is not
   re-tuned for the pipe, so the benefit of a longer pipe (NC State: at least 5 × the fall) is not reproduced. The rule
   assumes a valve set for that length.
-- **The H/h > 12 alarm is the model's own cutoff**, not a rule of the sources. The n°1 valve as calibrated delivers
-  nothing above H = 86 m (H/h ≈ 11.4; 15 L/day at 85 m), and the alarm is set at the round figure 12. The sources give
+- **The H/h > 12 alarm is the cutoff of one valve setting**, not a rule of the sources nor the reach of the model's ram.
+  The n°1 valve as calibrated delivers nothing from H = 86 m (H/h ≈ 11.5; 15 L/day at 85 m), and the alarm is set at the
+  round figure 12; it lights only while nothing arrives, and reads « too high for this setting ». Tuned again for each
+  height (§12) the same ram lifts water to about 120 m (16 times the fall). The sources give
   performance for larger ratios (NC State lists lift/fall ratios up to 100 and lifts of 400 ft; Practical Action gives the
   performance of commercial rams at ratios 5 to 20): the limit depends on the setting and the size of the ram.
+- **Below H/h = 2 the model can create energy.** With a short stroke and a heavy weight (1.6 mm and 400 g at H = 12 m on
+  the video's fall) the delivery exceeds the bound q ≤ Q·h/H (K14): efficiencies up to 1.9 between H/h = 1.3 and 1.9.
+  The three presets stay below 0.5 there and the figures at 65 m and above are untouched, but the sliders can reach those
+  settings by hand. Not corrected (that would be a change of the physics); the search of §12 stays out of that region.
 - **K9 (n°2 "works badly")** is modelled only by its consumption: build quality (flat seal, loose fit) is not.
 - A ram below its **minimum stroke** keeps striking (high rate, ≈ 2 L/min) but delivers nothing; it does not "stop" as a
   mechanism. It is flagged by the alarm `noDelivery` and the status stays `running`.
@@ -431,20 +437,22 @@ size and, optionally, the planned length, the checks of the sources (research §
 its own inputs, so trying a site never disturbs the live run (`sizeRam` is a function; the live state is only read to show the
 simulation's efficiency).
 
-| Output                                | Rule                                                                                                         | Source                                                                |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| minimum drive pipe length             | 5 × h (usual range 3–7 × h)                                                                                  | **reported** S4 (≥ 5 × the fall), S6 (3–7 ×), K20                     |
-| minimum spring flow for the pipe size | ¾″ 7.6, 1″ 22.7, 1½″ 53, 2″ 95 L/min                                                                         | **reported** S4 table 2 (2, 6, 14, 25 gpm × 3.785), K21               |
-| table's maximum pumping               | ¾″ 3.8, 1″ 7.6, 1½″ 15.1, 2″ 26.5 m³/day (1 000, 2 000, 4 000, 7 000 gpd × 3.785 L)                          | **reported** S4 table 2; the table states no head, fall or efficiency |
-| expected delivery                     | q = η·Q·h/H, η = 0.6, Q = the spring flow, in L/day × 1440                                                   | **reported** S4 (Q = 1440·E·S/(L/F)), S6; K17, K18                    |
-| verdict                               | spring ≥ minimum of the pipe size ("enough") or not, with the ratio and the largest size the spring can feed | derived from the table                                                |
-| warnings                              | H/h > 12 too high; H/h < 1.5 stuck (model); L/h < 3 too short; 3 ≤ L/h < 5 under S4's minimum                | the model's own cutoffs (physics.md §7); S6; S4                       |
+| Output                                | Rule                                                                                                                  | Source                                                                |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| minimum drive pipe length             | 5 × h (usual range 3–7 × h)                                                                                           | **reported** S4 (≥ 5 × the fall), S6 (3–7 ×), K20                     |
+| minimum spring flow for the pipe size | ¾″ 7.6, 1″ 22.7, 1½″ 53, 2″ 95 L/min                                                                                  | **reported** S4 table 2 (2, 6, 14, 25 gpm × 3.785), K21               |
+| table's maximum pumping               | ¾″ 3.8, 1″ 7.6, 1½″ 15.1, 2″ 26.5 m³/day (1 000, 2 000, 4 000, 7 000 gpd × 3.785 L)                                   | **reported** S4 table 2; the table states no head, fall or efficiency |
+| textbook delivery                     | q = η·Q·h/H, η = 0.6, Q = the spring flow, in L/day × 1440                                                            | **reported** S4 (Q = 1440·E·S/(L/F)), S6; K17, K18                    |
+| verdict                               | spring ≥ minimum of the pipe size ("enough") or not, with the ratio and the largest size the spring can feed          | derived from the table                                                |
+| warnings                              | H/h > 12 too high for the opening setting; H/h < 1.5 stuck (model); L/h < 3 too short; 3 ≤ L/h < 5 under S4's minimum | the model's own cutoffs (physics.md §7); S6; S4                       |
 
 The units are converted explicitly (`GPM_TO_LPM`, `GPD_TO_M3_DAY`; the minimum flows are rounded to 0.1 L/min like K21).
 The inner diameters of the four sizes (21, 27, 41, 53 mm, schedule 40 steel, rounded) are an **assumption** (the lab's 27 mm
-pipe is the 1″). The panel shows two deliveries: the typical η = 0.6, and the one the live simulation reaches (η_D from the
-state, 0.45 for the n°1 valve) when it differs; the closed form is used, not `sim.sweep`, because the stroke model's valves are
-calibrated for one 1″ ram and the calculator covers four sizes. "Try it in the simulation" copies h, H, the spring flow and the
+pipe is the 1″). The panel shows two deliveries: the textbook one (typical η = 0.6, a ram sized and tuned for the head,
+taking the whole spring: said next to the figure) and, when the calculator describes the site the simulation is running
+(fall, head, spring, pipe size and length) and the ram runs, what that ram delivers as set (`state.deliveredPerDay`: 500
+at 65 m, 0 at 100 m with the opening valve, 249 once tuned). The closed form is used for the first, not `sim.sweep`,
+because the stroke model's valves are calibrated for one 1″ ram and the calculator covers four sizes. "Try it in the simulation" copies h, H, the spring flow and the
 length to the live simulation and leaves the pipe size alone (the model is a 1″ ram).
 
 **Sanity check on the video's site (tested):** h = 7.5 m, H = 65 m, 7.5 L/min, a 1″ pipe of 20 m. The 1″ asks for 22.7 L/min:
@@ -477,3 +485,41 @@ none of which moves a figure (`determinism.test.ts` holds the figures recorded b
   (median 4.1 ms, 63 solves in about 105 frames) instead of one whole solve of 12 ms per frame. `RamSim.prefetch(patches)` queues sweeps for the idle periods of the browser
   (`requestIdleCallback`, 4 ms slices) so that a sheet opened later finds them in the cache; `isSweepCached(patch)` tells
   whether a sweep is already known. `panelPatches()` (`src/panels/model.ts`) lists the solves the simulation panel asks for.
+
+## 12. Tune the valve to the spring (`tune.ts`)
+
+For the site as it is set (fall, pipes, delivery head, valve size, chamber, spring), the action looks for the **stroke and
+weight that lift the most water while the ram takes no more than the spring gives**, with the cycle model of §1. It moves
+no preset, no constant and no figure: it only searches the two settings a hand can turn. The grid is that of the film
+« How high can a pump with no motor push water? »: stroke by 0.1 mm from 0.5 to 8 mm, weight by 20 g from 0 to 1 000 g.
+
+**Why about a hundred solves are enough instead of 3 900.** At a given weight the water taken grows with the stroke, so the
+longest stroke the spring can feed is found by bisection and is the one that delivers most; and a heavier weight never
+allows a longer stroke, so each weight starts where the previous one ended. Checked against the whole grid on 28 sites
+(heads 5 to 150 m, falls 3 to 30 m, springs 1 to 40 L/min, the three valves, steel, PVC and polyethylene, a short pipe, a
+41 mm pipe, a water-logged chamber): same stroke, weight and delivery every time, 77 to 110 solves, 0.2 to 1.1 s in Node on
+the development Mac against 11 to 26 s for the whole grid. The panel gives it half of each frame
+(10 to 40 ms) and holds the curves back meanwhile.
+
+**Figures** (video's site, valve n°1, model results; `tune.test.ts`):
+
+| H (m) | Stroke (mm) | Weight (g) | L/day | Water taken (L/min) | Closing speed (m/s) | η_D  | The film says |
+| ----- | ----------- | ---------- | ----- | ------------------- | ------------------- | ---- | ------------- |
+| 86    | 6.3         | 140        | 428   | 7.49                | 1.12                | 0.46 | about 430     |
+| 100   | 6.1         | 180        | 249   | 7.47                | 1.20                | 0.31 | about 250     |
+| 120   | 8.0         | 220        | 45    | 7.33                | 1.29                | 0.07 | 45            |
+| 125   | 7.3         | 240        | 6     | -                   | 1.32                | 0.01 | -             |
+| 126+  | none        | none       | 0     | -                   | -                   | -    | -             |
+
+The film also gives the model's reach as « about a hundred and twenty metres »: the search finds a few litres up to 125 m
+and nothing above.
+
+**What these figures rest on, and what would change them.** The real installation lifts to 65 m: above it nothing has been
+measured. The model puts **no mechanical limit** on the stroke or the weight (the real guide, the stem and the seat are
+unknown): limited to a 3 mm stroke the reach would be about 115 m, and 100 m would give about 234 L/day with 4 mm at most.
+The weight and the stroke share the calibration of §3 (bare masses, discharge coefficient). Practical Action gives
+performance for commercial rams up to H/h = 20: where this model stops is not where rams stop.
+
+**Where it refuses.** Under H = 2 h nothing is proposed (the model can create energy there, §7), and no setting with η_D > 1
+is ever kept. When no setting of the valve lifts water within the spring (150 m here), it says so and leaves the stroke and
+weight as they were.

@@ -300,13 +300,16 @@ function head(p: View, x: number): void {
     p.text([up.X(H), up.box.y - 2.4], String(r), { size: 1.4, anchor: 'middle', mono: true, color: INK_2 });
   }
   p.text([up.box.x + up.box.w + 1.5, up.box.y - 2.4], 'H/h', { size: 1.4, color: INK_2 });
-  // zone where the model's ram no longer delivers
+  // zone where valve n°1, set as the lab opens, no longer delivers (tuned again it would, sim/tune.ts)
   for (const c of [up, lo]) c.band(lim.headCeiling, 100, { fill: '#f1d9d4', opacity: 0.7 });
+  const band = up.X((lim.headCeiling + 100) / 2);
+  const along = { size: 1.5, color: COLORS.red, rotate: 90, anchor: 'middle' } as const;
   p.text(
-    [up.X((lim.headCeiling + 100) / 2) + 0.6, up.Y(2000)],
+    [band + 1.8, up.Y(2000)],
     cat('H > ≈ ', nf(lim.headCeiling, 0), l(' m : rien n’est refoulé', ' m: nothing is delivered')),
-    { size: 1.5, color: COLORS.red, rotate: 90, anchor: 'middle' },
+    along,
   );
+  p.text([band - 0.9, up.Y(2000)], l('avec le clapet n°1 ainsi réglé', 'with valve No. 1 set this way'), along);
   // curves: model, the η = 1 bound with the same drive flow, the closed form of NC State
   up.line(
     pts(s, (q) => q.bound),

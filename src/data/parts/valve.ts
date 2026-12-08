@@ -973,8 +973,8 @@ export const VALVE_PARTS: PartInfo[] = [
       'Nut resting on the guide, whose position on the stem sets the valve stroke, and so the consumption.',
     ),
     description: l(
-      `L’écrou de course se visse sur la tige et repose sur le haut du guide : sa position fixe l’écart entre la tête et la portée quand le clapet est ouvert, la course. Comme elle décide de la consommation, c’est le réglage le plus important du bélier. Sous une course minimale il ne refoule plus, au-delà d’un maximum il prend plus que la source : avec celle de la vidéo, la fenêtre est étroite, ${fr(VALVE_DERIVED.windowTurns, 1)} tour d’écrou (résultat du modèle, pas de ${fr(PITCH_MM)} mm supposé ; de 0,35 à 1,25 tour pour les couples course–poids essayés).\n\nDans la vidéo, le poids machiné est lui-même l’écrou principal (l’écrou d’origine entrait dans le guide et empêchait de descendre assez bas) ; le laboratoire garde deux pièces, l’écrou dessous et le poids dessus, pour que chaque rôle se voie.`,
-      `The stroke nut screws onto the stem and rests on the top of the guide: its position sets the gap between the head and the seat when the valve is open, the stroke. Since it decides the consumption, it is the ram’s most important setting. Below a minimum stroke the ram no longer delivers, above a maximum it takes more than the spring gives: with the video’s spring the window is narrow, ${en(VALVE_DERIVED.windowTurns, 1)} turn of the nut (model result, a ${en(PITCH_MM)} mm pitch assumed; 0.35 to 1.25 turn for the stroke–weight pairs tried).\n\nIn the video the machined weight is itself the main nut (the original nut went into the guide and prevented going low enough); the lab keeps two parts, the nut below and the weight above, so that each role can be seen.`,
+      `L’écrou de course se visse sur la tige et repose sur le haut du guide : sa position fixe l’écart entre la tête et la portée quand le clapet est ouvert, la course. Comme elle décide de la consommation, c’est le réglage le plus important du bélier. Sous une course minimale il ne refoule plus, au-delà d’un maximum il prend plus que la source : avec celle de la vidéo, la fenêtre est étroite, ${fr(VALVE_DERIVED.windowTurns, 1)} tour d’écrou (résultat du modèle, pas de ${fr(PITCH_MM)} mm supposé ; de 0,35 à 1,25 tour pour les couples course–poids essayés). Cette fenêtre vaut pour le poids de ${fr(WEIGHT)} g à 65 m : avec un poids plus léger, une course bien plus longue tient dans la source (6,3 mm et 140 g à 86 m, dans le modèle).\n\nDans la vidéo, le poids machiné est lui-même l’écrou principal (l’écrou d’origine entrait dans le guide et empêchait de descendre assez bas) ; le laboratoire garde deux pièces, l’écrou dessous et le poids dessus, pour que chaque rôle se voie.`,
+      `The stroke nut screws onto the stem and rests on the top of the guide: its position sets the gap between the head and the seat when the valve is open, the stroke. Since it decides the consumption, it is the ram’s most important setting. Below a minimum stroke the ram no longer delivers, above a maximum it takes more than the spring gives: with the video’s spring the window is narrow, ${en(VALVE_DERIVED.windowTurns, 1)} turn of the nut (model result, a ${en(PITCH_MM)} mm pitch assumed; 0.35 to 1.25 turn for the stroke–weight pairs tried). That window holds for the ${en(WEIGHT)} g weight at 65 m: with a lighter weight a much longer stroke fits within the spring (6.3 mm and 140 g at 86 m, in the model).\n\nIn the video the machined weight is itself the main nut (the original nut went into the guide and prevented going low enough); the lab keeps two parts, the nut below and the weight above, so that each role can be seen.`,
     ),
     material: l('Acier, écrou standard M6 (estimation)', 'Steel, standard M6 nut (estimate)'),
     specs: [
@@ -1015,8 +1015,8 @@ export const VALVE_PARTS: PartInfo[] = [
         'Stroke at which valve No. 1 takes the whole spring',
         tagged(
           'model',
-          `${fr(MODEL.springLimitStroke, 1)} mm (7,5 L/min)`,
-          `${en(MODEL.springLimitStroke, 1)} mm (7.5 L/min)`,
+          `${fr(MODEL.springLimitStroke, 1)} mm (7,5 L/min ; ${fr(WEIGHT)} g à 65 m)`,
+          `${en(MODEL.springLimitStroke, 1)} mm (7.5 L/min; ${en(WEIGHT)} g at 65 m)`,
         ),
       ),
       sp(

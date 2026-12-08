@@ -14,10 +14,11 @@ import {
   type PanelController,
 } from '@onigam/lab-kit/ui';
 import { num, t, tf, type UiKey } from '../i18n/ui';
-import type { RamSim } from '../sim/engine';
+import type { RamSim, TuneTask } from '../sim/engine';
 import { WAVE_SPEED } from '../sim/physics';
 import { CYCLE_PHASES, PRESET_IDS, RANGES, SCENARIO_IDS, VALVE_SETTINGS } from '../sim/presets';
 import { nearestPipeSize, PIPE_SIZES, sizeRam, TYPICAL_ETA, type PipeSizeId, type SizingWarning } from '../sim/sizing';
+import type { TunedValve } from '../sim/tune';
 import type {
   CyclePhase,
   Means,
@@ -49,10 +50,11 @@ import {
 } from './model';
 
 // Simulation mode, in the order a visitor needs it: what the panel is for, the story of the video (the three valves),
-// the status of the ram, the cycle step by step (freeze a phase, one whole stroke drawn with the frozen instant on it),
-// the scenarios with the line that says what to look at, the six main figures and the nine behind "More figures" (with a
-// "Reading the figures" help), the site and ram controls, the sizing calculator and the charts (oscilloscope, sweeps,
-// tank level). The stroke cycle itself is in the 3D view. What is shown is described in model.ts.
+// the status of the ram, « tune the valve to the spring », the cycle step by step (freeze a phase, one whole stroke
+// drawn with the frozen instant on it), the scenarios with the line that says what to look at, the six main figures and
+// the nine behind "More figures" (with a "Reading the figures" help), the site and ram controls, the sizing calculator
+// and the charts (oscilloscope, sweeps, tank level). The stroke cycle itself is in the 3D view. What is shown is
+// described in model.ts.
 
 const MATERIALS: [PipeMaterial, UiKey][] = [
   ['steel', 'matSteel'],
@@ -75,6 +77,28 @@ interface SizeInputs {
 
 /** Real seconds the parameters must stay unchanged before a sweep starts (the sliders keep moving meanwhile). */
 const SWEEP_DELAY = 0.4;
+/**
+ * Milliseconds of a frame given to the search of the valve setting (the curves wait meanwhile): about half the frame,
+ * so that a slow phone still finishes in a few seconds, between these two.
+ */
+const TUNE_BUDGET_MS = [10, 40] as const;
+
+/** What the search « tune the valve to the spring » reads: if one of these changes, its answer no longer stands. */
+function tuneSite(p: RamParams): string {
+  return [
+    p.fall,
+    p.driveLength,
+    p.driveDiameter,
+    p.pipeMaterial,
+    p.deliveryHead,
+    p.deliveryLength,
+    p.sourceFlow,
+    p.valve,
+    p.chamberVolume,
+    p.waterLogged,
+    p.snifterBlocked,
+  ].join('|');
+}
 
 /** One cell of the grid of figures (label, value, unit): the readouts and the figures of a frozen phase. */
 function readoutCell(label: string, value: string, unit = ''): HTMLElement {
@@ -154,6 +178,12 @@ export class SimPanel implements PanelController {
   private presetChips: [PresetId | 'custom', HTMLButtonElement][] = [];
   private restartButton: HTMLButtonElement | null = null;
   private status = h('div', {});
+  // « tune the valve to the spring »: the search running, and the last answer with the settings it was found for
+  private tuneButton: HTMLButtonElement | null = null;
+  private tuneNote = h('div', {});
+  private tuning: { task: TuneTask; site: string } | null = null;
+  private tuned: { found: TunedValve | null; lowHead: boolean; key: string; head: number; source: number } | null =
+    null;
   /** The six main figures, and the nine behind "More figures". */
   private readouts = new ReadoutGrid(KEY_READOUTS);
   private moreReadouts = new ReadoutGrid(MORE_READOUTS);
@@ -189,6 +219,8 @@ export class SimPanel implements PanelController {
   private sizeOpen = false;
   private size: SizeInputs;
   private sizeResult = h('div', {});
+  /** The simulated delivery written in the result card (see `sizeLiveKey`). */
+  private sizeShownLive: string | null = null;
 
   constructor(private ctx: AppContext<RamSim>) {
     this.size = this.siteInputs();
@@ -318,6 +350,12 @@ export class SimPanel implements PanelController {
       t('restart'),
     );
     this.restartButton = restart;
+    this.tuneButton = h(
+      'button',
+      { class: 'btn', onclick: () => this.startTune() },
+      icon(ICONS.next, 16),
+      t('tuneAction'),
+    );
 
     const slider = (
       key: UiKey,
@@ -345,6 +383,9 @@ export class SimPanel implements PanelController {
         restart,
       ),
       this.status,
+      h('div', { class: 'sim-top' }, this.tuneButton),
+      this.tuneNote,
+      h('p', { class: 'hint' }, t('tuneHint')),
       this.buildCycle(),
       h('div', { class: 'eyebrow' }, t('scenarios')),
       h(
@@ -381,6 +422,7 @@ export class SimPanel implements PanelController {
         t('secSite'),
         slider('fall', 'fall', (v) => `${num(v, 1)} m`),
         slider('driveLength', 'driveLength', (v) => `${num(v)} m`),
+        h('p', { class: 'hint' }, t('fallPipeHint')),
         slider('driveDiameter', 'driveDiameter', (v) => `${num(v)} mm`),
         kitSelect<PipeMaterial>(
           t('pipeMaterial'),
@@ -453,10 +495,14 @@ export class SimPanel implements PanelController {
     this.lastReadouts += dt;
     this.lastCharts += dt;
     this.lastScope += dt;
-    this.runSweeps(dt);
+    // the search of the valve setting goes first: the curves wait for it
+    if (this.tuning) this.runTune(dt);
+    else this.runSweeps(dt);
     if (force || this.lastReadouts > 0.2) {
       this.lastReadouts = 0;
       this.renderStatus();
+      this.renderTune();
+      if (this.sizeLiveKey() !== this.sizeShownLive) this.renderSize();
       this.renderReadouts();
       this.renderCycle();
     }
@@ -468,6 +514,74 @@ export class SimPanel implements PanelController {
       this.lastCharts = 0;
       this.drawCurves();
     }
+  }
+
+  // ------------------------------------------------------------------ tune the valve to the spring
+
+  private startTune(): void {
+    if (this.tuning) return;
+    this.tuned = null;
+    this.tuning = { task: this.ctx.sim.tuneTask(), site: tuneSite(this.ctx.sim.params) };
+    this.renderTune();
+  }
+
+  /** A few milliseconds of the search; at the end the valve is set and the panel is rebuilt so the sliders follow. */
+  private runTune(dt: number): void {
+    const run = this.tuning;
+    if (!run) return;
+    const sim = this.ctx.sim;
+    if (tuneSite(sim.params) !== run.site) {
+      this.tuning = null; // the visitor changed the site meanwhile: the answer would be for another one
+      this.renderTune();
+      return;
+    }
+    const [least, most] = TUNE_BUDGET_MS;
+    if (!run.task.advance(Math.min(most, Math.max(least, dt * 500)))) return;
+    this.tuning = null;
+    const found = run.task.result;
+    const { deliveryHead: head, sourceFlow: source } = sim.params;
+    if (found) sim.setValve(found);
+    this.tuned = { found, lowHead: run.task.lowHead, key: this.tunedKey(), head, source };
+    this.render();
+  }
+
+  private tunedKey(): string {
+    const p = this.ctx.sim.params;
+    return `${tuneSite(p)}|${p.stroke}|${p.counterweight}`;
+  }
+
+  /** The progress of the search, or its answer while the settings it was found for are still those of the ram. */
+  private renderTune(): void {
+    if (this.tuneButton) this.tuneButton.disabled = this.tuning !== null;
+    if (this.tuned && this.tuned.key !== this.tunedKey()) this.tuned = null;
+    if (this.tuning) {
+      fill(this.tuneNote, h('p', { class: 'hint' }, tf('tuneRunning', { n: num(this.tuning.task.tried) })));
+      return;
+    }
+    if (!this.tuned) {
+      fill(this.tuneNote);
+      return;
+    }
+    const { found, lowHead, head, source } = this.tuned;
+    const text = found
+      ? tf('tuneDone', {
+          s: num(found.stroke, 1),
+          w: num(found.counterweight),
+          d: num(found.deliveredFlow * 1440),
+          head: num(head),
+          q: num(found.driveFlow, 2),
+          src: num(source, 1),
+        })
+      : tf(lowHead ? 'tuneLowHead' : 'tuneNone', { head: num(head), src: num(source, 1) });
+    fill(
+      this.tuneNote,
+      h(
+        'div',
+        { class: `callout ${found ? 'callout--tip' : 'callout--warn'}` },
+        icon(found ? ICONS.ok : ICONS.warn, 16),
+        h('span', {}, text),
+      ),
+    );
   }
 
   // ------------------------------------------------------------------ the cycle, step by step
@@ -778,9 +892,20 @@ export class SimPanel implements PanelController {
     return el;
   }
 
+  /**
+   * The delivery of the simulated ram, as text, when the calculator describes the site the simulation is running; null
+   * otherwise (another site, or a stopped ram): the textbook formula is then the only figure.
+   */
+  private sizeLiveKey(): string | null {
+    const s = this.ctx.sim.state;
+    const i = this.size;
+    const site = this.siteInputs();
+    const same = i.fall === site.fall && i.head === site.head && i.source === site.source && i.pipe === site.pipe;
+    return same && i.length === site.length && s.status === 'running' ? num(s.deliveredPerDay) : null;
+  }
+
   /** The result card of the calculator: verdict, figures, warnings. Pure functions of src/sim/sizing.ts. */
   private renderSize(): void {
-    const s = this.ctx.sim.state;
     const i = this.size;
     const r = sizeRam({
       fall: i.fall,
@@ -799,19 +924,15 @@ export class SimPanel implements PanelController {
     };
     const callout = (cls: string, text: string, warn = false) =>
       h('div', { class: `callout ${cls}` }, warn ? icon(ICONS.warn, 16) : icon(ICONS.ok, 16), h('span', {}, text));
-    const delivery = (eta: number) => {
-      const d = sizeRam({ fall: i.fall, deliveryHead: i.head, sourceFlow: i.source, pipe: i.pipe }, eta).delivery;
-      return `${num(d.lpd)} ${t('unitPerDay')}`;
-    };
     const rows: [string, string][] = [
       [t('sizeMinLength'), `${num(r.minLength, 1)} m · 5 × h`],
       [t('sizeUsualLength'), `${num(r.usualLength[0], 1)} – ${num(r.usualLength[1], 1)} m · 3–7 × h`],
       [`${t('sizeTable')} ${pipe}`, `≥ ${num(r.minSource, 1)} L/min · ≤ ${num(r.tableCeilingLpd)} ${t('unitPerDay')}`],
-      [tf('sizeDelivery', { eta: num(TYPICAL_ETA, 2) }), delivery(TYPICAL_ETA)],
+      [tf('sizeDelivery', { eta: num(TYPICAL_ETA, 2) }), `${num(r.delivery.lpd)} ${t('unitPerDay')}`],
     ];
-    // the efficiency the live simulation reaches, when it is running and delivering
-    if (s.etaD > 0.05 && Math.abs(s.etaD - TYPICAL_ETA) > 0.02)
-      rows.push([tf('sizeDeliveryLive', { eta: num(s.etaD, 2) }), delivery(s.etaD)]);
+    // beside it, what the simulated ram does on this very site, with the water it really takes
+    this.sizeShownLive = this.sizeLiveKey();
+    if (this.sizeShownLive !== null) rows.push([t('sizeDeliveryLive'), `${this.sizeShownLive} ${t('unitPerDay')}`]);
 
     const warnText = (w: SizingWarning): { text: string; warn: boolean } | null => {
       switch (w) {
@@ -848,6 +969,7 @@ export class SimPanel implements PanelController {
               : tf('sizeTipNone', { min: num(PIPE_SIZES[0].minSourceLpm, 1) }),
           ),
       h('dl', { class: 'specs' }, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+      h('p', { class: 'hint' }, t('sizeAssumption')),
       ...r.warnings
         .map(warnText)
         .map((w) => (w ? callout(w.warn ? 'callout--warn' : 'callout--tip', w.text, w.warn) : null)),

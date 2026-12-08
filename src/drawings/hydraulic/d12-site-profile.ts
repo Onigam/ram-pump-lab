@@ -4,6 +4,7 @@ import type { DrawingSheet } from '@onigam/lab-kit/drawings';
 import { SITE, TANK, TOWER } from '../../three/dims';
 import { G, RHO, area } from '../../sim/physics';
 import { LENGTH_RATIO_S4, LENGTH_RATIO_USUAL, sizeRam } from '../../sim/sizing';
+import { TUNED_REACH_M } from '../../sim/tune';
 import { gauge } from './gauge';
 import { valve1, workingLimits } from './model';
 import { partName } from './names';
@@ -388,8 +389,9 @@ function rules(p: View): void {
     driveLength: SITE.driveLength,
   });
   const lim = workingLimits();
-  // the model's own limit for the n°1 valve set as in the video, not a rule of the sources
-  const modelRatio = lim.headCeiling / SITE.fall;
+  // the limit of the n°1 valve set as the lab opens, and how far the ram lifts once tuned again; no rule of the sources
+  const openRatio = Math.round(lim.headCeiling) / SITE.fall;
+  const tunedRatio = TUNED_REACH_M / SITE.fall;
   p.text([160, 26], l('LES RAPPORTS L/h ET H/h FACE AUX RÈGLES', 'THE RATIOS L/h AND H/h COMPARED WITH THE RULES'), {
     size: 2.4,
     weight: 'bold',
@@ -410,17 +412,18 @@ function rules(p: View): void {
   });
   gauge(p, 164, 84, 126, {
     title: l('Hauteur de refoulement : H/h', 'Delivery head: H/h'),
-    max: 14,
-    ticks: [0, 2, 4, 6, 8, 10, 12, 14],
-    over: modelRatio,
+    max: 18,
+    ticks: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18],
+    over: tunedRatio,
     marks: [
       { v: 10, label: l('vidéo ≈ 10', 'video ≈ 10'), kind: 'R', left: true, row: 1 },
       {
-        v: modelRatio,
-        label: cat(l('limite du modèle ≈ ', 'model limit ≈ '), nf(modelRatio, 1)),
+        v: openRatio,
+        label: cat(l('réglage d’ouverture ≈ ', 'opening setting ≈ '), nf(openRatio, 1)),
         kind: 'M',
         row: 0,
       },
+      { v: tunedRatio, label: cat(l('réglé ≈ ', 'tuned ≈ '), nf(tunedRatio, 0)), kind: 'M', left: true, row: 1 },
     ],
     lab: {
       v: r.liftRatio,
@@ -459,15 +462,17 @@ function rules(p: View): void {
         l('Hauteur de refoulement : H/h = ', 'Delivery head: H/h = '),
         nf(r.liftRatio, 1),
         l(
-          ', sous le ≈ 10 que cite la vidéo ; le modèle ne refoule plus au-delà de ≈ ',
-          ', under the ≈ 10 the video quotes; the model stops delivering beyond ≈ ',
+          ', sous le ≈ 10 que cite la vidéo ; le clapet n°1 tel que réglé ne refoule plus au-delà de ≈ ',
+          ', under the ≈ 10 the video quotes; valve No. 1 as set stops delivering beyond ≈ ',
         ),
         nf(lim.headCeiling, 0),
         ' m (H/h = ',
-        nf(modelRatio, 1),
+        nf(openRatio, 1),
+        l('). Réglé à nouveau, le modèle monte jusqu’à ≈ ', '). Tuned again, the model lifts up to ≈ '),
+        nf(TUNED_REACH_M, 0),
         l(
-          '), limite du clapet n°1 tel que réglé : des béliers du commerce vont plus haut (Practical Action : jusqu’à H/h = 20).',
-          '), the limit of valve No. 1 as set: commercial rams go higher (Practical Action: up to H/h = 20).',
+          ' m ; des béliers du commerce vont plus haut (Practical Action : jusqu’à H/h = 20).',
+          ' m; commercial rams go higher (Practical Action: up to H/h = 20).',
         ),
       ),
     ],

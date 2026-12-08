@@ -80,7 +80,7 @@ export const LENGTH_RATIO_S4 = 5;
 export const LENGTH_RATIO_USUAL: readonly [number, number] = [3, 7];
 /**
  * Above this H/h the model's ram is asked too much. The model's own cutoff, not a source's rule: the n°1 valve as
- * calibrated delivers nothing above H/h ≈ 11.4, while NC State lists ratios up to 100 and Practical Action gives
+ * calibrated delivers nothing from H/h ≈ 11.5 (86 m), tuned again it reaches about 16 (tune.ts), while NC State lists ratios up to 100 and Practical Action gives
  * performance up to 20 for commercial rams. Rounded to 12 (docs/physics.md §7).
  */
 export const HEAD_RATIO_MAX = 12;

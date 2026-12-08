@@ -54,7 +54,7 @@ const LAB = {
   scenarioStrokeNut: ['Écrou de course vissé', 'Stroke nut turned in'],
   scenarioWaterLogged: ['Cloche à air noyée', 'Water-logged air chamber'],
   scenarioShortPipe: ['Conduite motrice trop courte', 'Drive pipe too short'],
-  scenarioHighLift: ['Refoulement trop haut', 'Delivery head too high'],
+  scenarioHighLift: ['Trop haut pour ce réglage', 'Too high for this setting'],
   scenarioSnifterBlocked: ['Reniflard bouché', 'Blocked snifter'],
   scenarioPlasticPipe: ['Conduite en PVC', 'PVC drive pipe'],
   scenarioHeavyWeight: ['Poids doublé', 'Doubled weight'],
@@ -83,8 +83,8 @@ const LAB = {
     'A drive pipe of only 8 m for a 7.5 m fall. Watch the stroke rate (faster) and the “Drive pipe too short” alarm.',
   ],
   capHighLift: [
-    'On veut monter à 100 m avec la même chute (H/h = 13). Regardez l’alerte « Refoulement trop haut » : dans le modèle, le bélier ne refoule plus.',
-    'The water must go up 100 m with the same fall (H/h = 13). Watch the “Delivery head too high” alarm: in the model the ram no longer delivers.',
+    'On veut monter à 100 m avec la même chute (H/h = 13). Avec le clapet tel que le labo s’ouvre, rien n’arrive : regardez l’alerte « Trop haut pour ce réglage ». Appuyez ensuite sur « Régler le clapet sur la source » : course plus longue, poids plus léger, et l’eau arrive de nouveau, en moindre quantité qu’à 65 m.',
+    'The water must go up 100 m with the same fall (H/h = 13). With the valve as the lab opens, nothing arrives: watch the “Too high for this setting” alarm. Then press “Tune the valve to the spring”: a longer stroke, a lighter weight, and water arrives again, though less than at 65 m.',
   ],
   capSnifterBlocked: [
     'Le reniflard ne laisse plus entrer d’air. Le temps passe à ×3600 : regardez « Air (cloche) » (dans « Plus de chiffres ») baisser pendant des heures, puis le refoulé chuter.',
@@ -115,8 +115,8 @@ const LAB = {
     'Stopped: the waste valve stays shut; the recoil is too weak to reopen it (delivery head too close to the fall).',
   ],
   statusNoDelivery: [
-    'Le bélier frappe mais ne refoule rien : quand le clapet se ferme, l’eau va trop lentement (ou la hauteur est trop grande) pour que le coup de bélier ouvre le clapet de refoulement.',
-    'The ram strikes but delivers nothing: when the valve shuts, the water is moving too slowly (or the head is too high) for the water hammer to open the delivery check valve.',
+    'Le bélier frappe mais ne refoule rien avec ce réglage du clapet : quand il se ferme, l’eau va trop lentement pour que le coup de bélier ouvre le clapet de refoulement à cette hauteur. Une course plus longue peut encore l’ouvrir, au prix de plus d’eau : c’est ce que cherche « Régler le clapet sur la source ».',
+    'The ram strikes but delivers nothing with this valve setting: when the valve shuts, the water is moving too slowly for the water hammer to open the delivery check valve at this height. A longer stroke may still open it, at the cost of more water: that is what “Tune the valve to the spring” looks for.',
   ],
   statusSoftPipe: [
     'Conduite trop souple : à {a} m/s, l’onde donne un choc de {surge} bar (ρ·a·v), or il en faut {need} bar pour ouvrir le clapet de refoulement. Le clapet de choc se ferme pourtant à {v} m/s, assez vite pour une conduite rigide (acier, 900 m/s). Le bélier frappe mais ne refoule rien. Ce « rien » est un résultat du modèle pour ce clapet réglé pour l’acier ; Wikipédia note que le PVC fonctionne dans certaines installations, l’acier restant préféré.',
@@ -139,6 +139,26 @@ const LAB = {
     'The waste valve never closes: the water just runs out and nothing is delivered.',
   ],
 
+  // ---- tune the valve to the spring
+  tuneAction: ['Régler le clapet sur la source', 'Tune the valve to the spring'],
+  tuneHint: [
+    'Cherche la course et le poids qui montent le plus d’eau sans en prendre plus que la source n’en donne, pour la chute, la hauteur et la source réglées. L’installation réelle monte à 65 m : plus haut, tout est calculé par le modèle, qui ne met aucune limite mécanique à la course.',
+    'Looks for the stroke and weight that lift the most water without taking more than the spring gives, for the fall, height and spring you have set. The real installation lifts to 65 m: above that, everything is the model’s calculation, and the model puts no mechanical limit on the stroke.',
+  ],
+  tuneRunning: ['Recherche du réglage : {n} essais…', 'Looking for the setting: {n} tried…'],
+  tuneDone: [
+    'Réglé : course {s} mm, poids {w} g. Dans le modèle, {d} L par jour à {head} m, en prenant {q} L/min sur les {src} L/min de la source.',
+    'Set: stroke {s} mm, weight {w} g. In the model, {d} L a day at {head} m, taking {q} L/min of the spring’s {src} L/min.',
+  ],
+  tuneLowHead: [
+    'À {head} m, la hauteur est sous deux fois la chute : le modèle n’est pas fiable là, aucun réglage n’est proposé.',
+    'At {head} m the height is under twice the fall: the model is not reliable there, so no setting is proposed.',
+  ],
+  tuneNone: [
+    'Aucun réglage de ce clapet ne monte d’eau à {head} m sans prendre plus que les {src} L/min de la source. La course et le poids sont restés comme avant.',
+    'No setting of this valve lifts water to {head} m without taking more than the spring’s {src} L/min. The stroke and weight are left as they were.',
+  ],
+
   // ---- sections and controls
   secSite: ['Site : chute et conduites', 'Site: fall and pipes'],
   secRam: ['Bélier : clapet et cloche', 'Ram: valve and air chamber'],
@@ -149,6 +169,10 @@ const LAB = {
   matSteel: ['Acier', 'Steel'],
   matPvc: ['PVC', 'PVC'],
   matHdpe: ['Polyéthylène', 'Polyethylene'],
+  fallPipeHint: [
+    'Si vous augmentez la chute, allongez la conduite motrice avec elle (site de la vidéo : 20 m pour 7,5 m), sinon l’alerte « Conduite trop courte » s’allume.',
+    'If you raise the fall, lengthen the drive pipe with it (the video’s site: 20 m for 7.5 m), or the “Drive pipe too short” alarm lights up.',
+  ],
   deliveryHead: ['Hauteur de refoulement H', 'Delivery head H'],
   deliveryLength: ['Longueur du refoulement', 'Delivery pipe length'],
   sourceFlow: ['Débit de la source', 'Spring flow'],
@@ -252,7 +276,7 @@ const LAB = {
   alarm_noDelivery: ['Ne refoule rien', 'Nothing delivered'],
   alarm_valveOpen: ['Le clapet ne se ferme pas', 'Valve never closes'],
   alarm_pipeShort: ['Conduite trop courte', 'Drive pipe too short'],
-  alarm_headHigh: ['Refoulement trop haut', 'Delivery head too high'],
+  alarm_headHigh: ['Trop haut pour ce réglage', 'Too high for this setting'],
   alarm_waterLogged: ['Cloche noyée', 'Water-logged chamber'],
   alarm_snifterBlocked: ['Reniflard bouché', 'Snifter blocked'],
   alarm_softPipe: ['Conduite trop souple', 'Pipe too flexible'],
@@ -339,8 +363,8 @@ const LAB = {
   // ---- sizing calculator
   secSize: ['Dimensionner un bélier', 'Size a ram'],
   sizeIntro: [
-    'Entrez un site : le calcul donne la conduite motrice minimale, le débit de source qu’il faut et ce qu’on peut espérer refouler. Il ne touche pas à la simulation en cours.',
-    'Enter a site: the calculation gives the minimum drive pipe, the spring flow it needs and what you can expect to deliver. It does not touch the running simulation.',
+    'Entrez un site : le calcul donne la conduite motrice minimale, le débit de source qu’il faut et le refoulé théorique. Il ne touche pas à la simulation en cours.',
+    'Enter a site: the calculation gives the minimum drive pipe, the spring flow it needs and the textbook delivery. It does not touch the running simulation.',
   ],
   sizePipe: ['Diamètre de la conduite motrice', 'Drive pipe size'],
   sizeLength: ['Longueur prévue de la conduite', 'Planned pipe length'],
@@ -349,8 +373,12 @@ const LAB = {
   sizeMinLength: ['Conduite minimale', 'Minimum pipe'],
   sizeUsualLength: ['Longueur courante', 'Usual length'],
   sizeTable: ['Tableau NC State pour', 'NC State table for'],
-  sizeDelivery: ['Refoulé attendu (η {eta})', 'Expected delivery (η {eta})'],
-  sizeDeliveryLive: ['Avec le η de la simulation ({eta})', 'With the simulation’s η ({eta})'],
+  sizeDelivery: ['Refoulé théorique (η {eta})', 'Textbook delivery (η {eta})'],
+  sizeDeliveryLive: ['Ce bélier, tel qu’il est réglé', 'This ram, as now set'],
+  sizeAssumption: [
+    'Le refoulé théorique suppose un bélier dimensionné et réglé pour cette hauteur, qui prend toute la source. Pour voir ce que fait le bélier du labo sur votre site : « Essayer dans la simulation », puis « Régler le clapet sur la source », en haut du panneau.',
+    'The textbook delivery assumes a ram sized and tuned for that height, taking the whole spring. To see what the lab’s ram does on your site: “Try it in the simulation”, then “Tune the valve to the spring”, at the top of the panel.',
+  ],
   sizeVerdictOk: [
     'Source suffisante : {src} L/min contre {min} L/min demandés par une conduite de {pipe}.',
     'The spring is enough: {src} L/min against the {min} L/min that a {pipe} drive pipe asks for.',
@@ -368,8 +396,8 @@ const LAB = {
     'None of the sizes in the table fits: the spring gives less than the {min} L/min of the smallest. As in the video, the valve has to be tuned to use less than the spring gives (the “Valve No. 1” preset).',
   ],
   sizeWarnHeadHigh: [
-    'H/h = {r} : au-delà d’environ 12, le bélier du modèle (clapet n°1 réglé comme dans la vidéo) ne refoule plus. La vidéo parle d’environ 10 m de refoulement par mètre de chute, et Practical Action donne des performances de béliers du commerce jusqu’à H/h = 20 : la limite dépend du réglage et de la taille.',
-    'H/h = {r}: above about 12, the model’s ram (No. 1 valve set as in the video) no longer delivers. The video talks of about 10 m of lift per metre of fall, and Practical Action gives the performance of commercial rams up to H/h = 20: the limit depends on the setting and the size.',
+    'H/h = {r} : au-delà d’environ 12, le clapet tel que le labo s’ouvre (calé sur la vidéo) ne refoule plus. C’est la limite de ce réglage, pas du bélier : réglé de nouveau, le modèle monte encore de l’eau (sur le site de la vidéo, jusqu’à environ 16 fois la chute). Practical Action donne des performances de béliers du commerce jusqu’à H/h = 20.',
+    'H/h = {r}: above about 12, the valve as the lab opens (calibrated on the video) no longer delivers. That is the limit of this setting, not of the ram: tuned again, the model still lifts water (on the video’s site, up to about 16 times the fall). Practical Action gives the performance of commercial rams up to H/h = 20.',
   ],
   sizeWarnHeadLow: [
     'H/h = {r} : le refoulement est trop près de la chute, le recul ne rouvre plus le clapet de choc (dans le modèle, le bélier reste bloqué sous 1,5).',

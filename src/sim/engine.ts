@@ -34,6 +34,7 @@ import {
   type ScheduledEvent,
 } from './presets';
 import { idleQueue, SolveCache } from './sweep-cache';
+import { TUNE_MIN_HEAD_RATIO, tuneSearch, type TunedValve, type ValveSetting } from './tune';
 import type {
   AlarmKey,
   CyclePhase,
@@ -63,9 +64,11 @@ const SCOPE_LENGTH = 400;
 const HISTORY_DT = 300;
 const HISTORY_LENGTH = 576;
 /**
- * Above this H/h the ram is flagged as asked too much. It is the model's own cutoff, not a rule of the sources: the n°1
- * valve as calibrated delivers nothing above H/h ≈ 11.4 (86 m at the video's 7.5 m of fall), and the sources give
- * performance for larger ratios (NC State lists ratios up to 100, Practical Action up to 20). Rounded to 12.
+ * Above this H/h, a ram that delivers nothing is flagged as « too high for this setting ». It is the cutoff of one valve
+ * setting, not a rule of the sources nor of the model's ram: the n°1 valve as calibrated delivers nothing from 86 m at
+ * the video's 7.5 m of fall (H/h ≈ 11.5), rounded here to 12; tuned again it still lifts water to about 16 times the fall
+ * (tune.ts), and the sources give performance for larger ratios (NC State lists ratios up to 100, Practical Action up to
+ * 20). So the alarm lights only while nothing arrives.
  */
 const HEAD_RATIO_ALARM = 12;
 /**
@@ -144,6 +147,20 @@ export interface SweepTask {
   /** The averages: set at once when the settings were solved before, otherwise once `advance` has returned true. */
   readonly means: Means | null;
   /** Work for about `budgetMs` milliseconds (at least one small slice); true when `means` is ready. */
+  advance(budgetMs: number): boolean;
+}
+
+/** The search « tune the valve to the spring » (tune.ts), done a few milliseconds at a time (`RamSim.tuneTask`). */
+export interface TuneTask {
+  /** The delivery head is under twice the fall: the model is not reliable there, nothing is searched. */
+  readonly lowHead: boolean;
+  /** The search is over: `result` is final. */
+  readonly done: boolean;
+  /** The setting found, null when none lifts water without taking more than the spring gives (meaningful once done). */
+  readonly result: TunedValve | null;
+  /** Settings solved so far. */
+  readonly tried: number;
+  /** Work for about `budgetMs` milliseconds (at least one small slice); true when done. */
   advance(budgetMs: number): boolean;
 }
 
@@ -646,6 +663,61 @@ export class RamSim implements LabSim {
     }
   }
 
+  // ------------------------------------------------------------------ tune the valve to the spring
+
+  /**
+   * Look for the stroke and the weight that lift the most water without taking more than the spring gives, for the site,
+   * the pipes, the valve size and the spring as they are at the time of the call. It does not touch the live simulation:
+   * `setValve` applies the result.
+   */
+  tuneTask(): TuneTask {
+    const site: RamParams = { ...this.params };
+    if (site.deliveryHead < TUNE_MIN_HEAD_RATIO * site.fall - 1e-9)
+      return { lowHead: true, done: true, result: null, tried: 0, advance: () => true };
+    const search = tuneSearch(site.sourceFlow);
+    let step = search.next();
+    let solving: SweepTask | null = null;
+    let tried = 0;
+    const sim = this;
+    return {
+      lowHead: false,
+      get done() {
+        return step.done === true;
+      },
+      get result() {
+        return step.done ? step.value : null;
+      },
+      get tried() {
+        return tried;
+      },
+      advance(budgetMs: number): boolean {
+        const start = performance.now();
+        while (!step.done) {
+          solving ??= sim.sweepTask({ ...site, ...step.value });
+          const left = budgetMs - (performance.now() - start);
+          if (!solving.advance(Math.max(0, left))) break;
+          step = search.next(solving.means as Means);
+          solving = null;
+          tried += 1;
+          if (performance.now() - start >= budgetMs) break;
+        }
+        return step.done === true;
+      },
+    };
+  }
+
+  /**
+   * Set the stroke and the weight together and solve at once (also while paused). A ram that had stopped for lack of
+   * water, or with its valve stuck shut, is restarted when the tank still holds water.
+   */
+  setValve({ stroke, counterweight }: ValveSetting): void {
+    this.set({ stroke, counterweight });
+    this.solve();
+    if (this.status === 'stalled' && (this.stallReason === 'tank' || this.stallReason === 'stuck')) this.restart();
+    this.publish();
+    this.emit();
+  }
+
   /** Number of prefetched solves not finished yet. */
   get prefetchPending(): number {
     return PREFETCH.pending;
@@ -906,7 +978,9 @@ export class RamSim implements LabSim {
     )
       out.push('softPipe');
     if (s.lengthRatio < LENGTH_RATIO_ALARM) out.push('pipeShort');
-    if (s.liftRatio > HEAD_RATIO_ALARM) out.push('headHigh');
+    // too high for this valve setting: only while nothing arrives (a tuned valve still delivers up there)
+    if (this.status === 'running' && s.liftRatio > HEAD_RATIO_ALARM && m.strokesPerMin > 0 && m.deliveredFlow < 0.01)
+      out.push('headHigh');
     if (this.airFraction < WATERLOGGED_AIR) out.push('waterLogged');
     if (p.snifterBlocked) out.push('snifterBlocked');
     if (this.drainOpen) out.push('drainOpen');

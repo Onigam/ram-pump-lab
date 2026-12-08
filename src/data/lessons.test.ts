@@ -430,6 +430,16 @@ describe('lessons: figures against the model, the dims and the sources', () => {
     }
     return (lo + hi) / 2;
   })();
+  /** The valve tuned to the video's spring at 100 m, by the search of the simulation (sim/tune.ts). */
+  const tuned100 = (() => {
+    const sim = new RamSim('valve-1');
+    sim.set({ deliveryHead: 100 });
+    const task = sim.tuneTask();
+    while (!task.advance(1000)) {
+      // the whole search in one go
+    }
+    return task.result!;
+  })();
   const ceiling = (SITE.sourceFlowLpm * SITE.fall) / SITE.deliveryHead;
   const calc = sizeRam({ fall: SITE.fall, deliveryHead: SITE.deliveryHead, sourceFlow: SITE.sourceFlowLpm, pipe: '1' });
   const surgeNeeded = (RHO * G * (SITE.deliveryHead - SITE.fall)) / 1e5;
@@ -510,7 +520,9 @@ describe('lessons: figures against the model, the dims and the sources', () => {
     shortSpm: short.averages.strokesPerMin,
     etaLong: sweep({ driveLength: LENGTH_RATIO_S4 * SITE.fall }).etaD,
     zeroHead: zeroHeadExact,
-    zeroRatio: zeroHeadExact / SITE.fall,
+    zeroRatio: Math.round(zeroHeadExact) / SITE.fall, // the ratio of the whole metres the text prints
+    tunedHead: 100,
+    tunedDay: perDay(tuned100.deliveredFlow),
     pvcA: plastic.state.waveSpeed,
     pvcSurge: plastic.state.surgeBar,
     need: surgeNeeded,
@@ -530,6 +542,7 @@ describe('lessons: figures against the model, the dims and the sources', () => {
     drawN3: 0.1,
     drive3: 0.1,
     eta04: 0.05,
+    tunedDay: 2,
     deliverShare: 0.1,
     etaLong: 0.006,
     slamMs: 1,

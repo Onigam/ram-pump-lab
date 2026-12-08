@@ -85,7 +85,9 @@ export const LESSON_FIG = {
   shortSpm: [259, 0], // strokes/min with it
   etaLong: [0.39, 2], // d'Aubuisson efficiency with a drive pipe of 5 × the fall, valve not re-tuned
   zeroHead: [86, 0], // m of delivery head from which valve n°1 delivers nothing
-  zeroRatio: [11.4, 1], // the same as H/h
+  zeroRatio: [11.5, 1], // the same as H/h: 86 / 7.5
+  tunedHead: [100, 0], // a head where the valve, tuned to the spring (sim/tune.ts), still delivers, m
+  tunedDay: [250, 0], // what it delivers there, L/day (249)
   pvcSurge: [4.4, 1], // surge of the PVC drive pipe, bar
   need: [5.6, 1], // surge the check valve needs at H = 65 m: ρ·g·(H − h), bar
   thrustN: [370, 0], // push of the body at each stroke, N (372)
@@ -139,8 +141,8 @@ export const LESSONS: Lesson[] = [
         'Set as in the video (valve No. 1), the ram lifts about **{perDay} L a day**. In the lab’s simulation (the “model”) it takes {drive1} L/min from the tank and lifts {delivered1}: ≈ {takenPerL} L taken for every 1 L lifted. The rest leaves through the **waste valve**, the one that slams: that thrown-away water pays for the lift.',
       ),
       lx(
-        'La vidéo donne une règle du pouce : **1 m de chute remonte l’eau d’environ 10 m**. Si le bélier prenait toute la source ({source} L/min), le plafond serait ≈ {ceilingDay} L par jour. Les {perDay} L de la vidéo en font {ceilingPct} % : un **rendement** d’environ {eta04}, la part de l’énergie de la chute qui se retrouve dans l’eau montée.',
-        'The video gives a rule of thumb: **1 m of fall lifts water about 10 m**. If the ram took the whole spring ({source} L/min), the ceiling would be ≈ {ceilingDay} L a day. The video’s {perDay} L is {ceilingPct}% of that: an **efficiency** of about {eta04}, the share of the fall’s energy that ends up in the water lifted.',
+        'La vidéo donne un ordre de grandeur : **1 m de chute remonte l’eau d’environ 10 m**. Si le bélier prenait toute la source ({source} L/min), le plafond serait ≈ {ceilingDay} L par jour. Les {perDay} L de la vidéo en font {ceilingPct} % : un **rendement** d’environ {eta04}, la part de l’énergie de la chute qui se retrouve dans l’eau montée.',
+        'The video gives an order of magnitude: **1 m of fall lifts water about 10 m**. If the ram took the whole spring ({source} L/min), the ceiling would be ≈ {ceilingDay} L a day. The video’s {perDay} L is {ceilingPct}% of that: an **efficiency** of about {eta04}, the share of the fall’s energy that ends up in the water lifted.',
       ),
       lx(
         'Le **bar** mesure la pression : 1 bar équivaut à 10 m de hauteur d’eau. Une question reste : comment {fall} m de chute, qui ne poussent qu’avec {staticBarDrive} bar, envoient-ils l’eau là où la pression atteint {staticBarDelivery} bar ? Par un **coup de bélier** répété, objet de la leçon suivante.',
@@ -303,7 +305,11 @@ export const LESSONS: Lesson[] = [
     figures: [
       chip('Clapet n°3, estimation de l’auteur', 'No. 3 valve, author’s estimate', '{drawN3} L/min'),
       chip('Clapet n°1 (modèle)', 'No. 1 valve (model)', '{drive1} L/min'),
-      chip('Course utile du n°1 (modèle)', 'Working stroke of the No. 1 (model)', '{s15}–{s23} mm'),
+      chip(
+        'Course utile du n°1 à {lift} m (modèle)',
+        'Working stroke of the No. 1 at {lift} m (model)',
+        '{s15}–{s23} mm',
+      ),
     ],
     focus: { scene: 'valve', part: 'stroke-nut', preset: 'valve-1', scenario: 'stroke-nut' },
     video: '12:51',
@@ -468,8 +474,8 @@ export const LESSONS: Lesson[] = [
         'The **spring flow** chooses the size of the ram. For a 1″ ram, NC State asks for at least **{minFlow1in} L/min**; the video’s spring gives {source}, that is {sourcePct}% of that minimum. The author brought the consumption below the spring’s flow by moving to a smaller valve.',
       ),
       lx(
-        'L’eau monte ici {liftRatio} fois plus haut qu’elle n’est tombée : c’est le **rapport H/h**. Plus il grandit, moins le bélier refoule. Dans le modèle, le n°1 refoule {perDay} L par jour à {lift} m, plus rien dès {zeroHead} m (H/h ≈ {zeroRatio}). Practical Action cite des béliers du commerce jusqu’à H/h = {headRatioMax}. Voyez « Refoulement trop haut ».',
-        'The water rises {liftRatio} times higher than it fell here: that is the **H/h ratio**. The bigger it gets, the less the ram delivers. In the model, the No. 1 delivers {perDay} L a day at {lift} m and nothing from {zeroHead} m (H/h ≈ {zeroRatio}). Practical Action cites commercial rams up to H/h = {headRatioMax}. See “Delivery head too high”.',
+        'Ici, l’eau monte {liftRatio} fois la chute : c’est le **rapport H/h**. Dans le modèle, le n°1 tel que réglé refoule {perDay} L par jour à {lift} m, rien dès {zeroHead} m (H/h ≈ {zeroRatio}). Réglé de nouveau, il monte {tunedDay} L à {tunedHead} m. Practical Action cite des béliers jusqu’à H/h = {headRatioMax}. Voyez « Trop haut pour ce réglage ».',
+        'Here the water rises {liftRatio} times the fall: that is the **H/h ratio**. In the model, the No. 1 as set delivers {perDay} L a day at {lift} m, nothing from {zeroHead} m (H/h ≈ {zeroRatio}). Tuned again, it lifts {tunedDay} L to {tunedHead} m. Practical Action cites rams up to H/h = {headRatioMax}. See “Too high for this setting”.',
       ),
       lx(
         'Le **rendement** est la part de l’énergie de la chute qui se retrouve dans l’eau montée. Celui d’**Aubuisson**, η = q·H/(Q·h), la compare à celle de toute l’eau prise : {etaD} pour le n°1 du modèle, {etaTypical} en général (jusqu’à {etaMax}). Celui de **Rankine** ne compte que l’eau rejetée par le clapet de choc, celle qui travaille : {etaR} ici.',

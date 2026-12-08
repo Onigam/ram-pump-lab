@@ -236,6 +236,103 @@ describe('the scenarios say what to look at', () => {
   });
 });
 
+describe('tune the valve to the spring, from the panel', { timeout: 30000 }, () => {
+  /** Frames until the search is over. */
+  const frames = (f: Fixture): number => {
+    const busy = () => (f.panel as unknown as { tuning: unknown }).tuning !== null;
+    let n = 0;
+    for (; busy() && n < 5000; n++) f.panel.tick(1 / 60);
+    return n;
+  };
+  const at = (lang: 'fr' | 'en', head: number): Fixture => {
+    const sim = new RamSim('valve-1');
+    sim.set({ deliveryHead: head });
+    sim.solve();
+    sim.set({});
+    return open(lang, sim);
+  };
+  /** The text with plain spaces (the kit puts fixed spaces before units and French punctuation). */
+  const plain = (text: string): string => text.replace(/[\u00a0\u202f]/g, ' ');
+  const specs = (root: FakeElement): Record<string, string> => {
+    const dl = root.find('dl')[0];
+    const dt = dl.find('dt').map((e) => plain(e.textContent));
+    const dd = dl.find('dd').map((e) => plain(e.textContent));
+    return Object.fromEntries(dt.map((k, i) => [k, dd[i]]));
+  };
+
+  it('at 100 m: one click sets 6.1 mm and 180 g, over several frames, and says what it gives, in both languages', () => {
+    for (const lang of ['fr', 'en'] as const) {
+      const f = at(lang, 100);
+      expect(f.root.textContent).toContain(str('statusNoDelivery', lang));
+      expect(f.root.textContent).toContain(str('tuneHint', lang));
+      button(f.root, str('tuneAction', lang)).click();
+      expect(button(f.root, str('tuneAction', lang)).disabled).toBe(true);
+      frames(f);
+      f.panel.tick(0, true);
+      expect(f.sim.params.stroke).toBeCloseTo(6.1, 6);
+      expect(f.sim.params.counterweight).toBe(180);
+      expect(button(f.root, str('tuneAction', lang)).disabled).toBe(false);
+      const text = plain(f.root.textContent);
+      expect(text).toContain(lang === 'fr' ? 'course 6,1 mm, poids 180 g' : 'stroke 6.1 mm, weight 180 g');
+      expect(text).toContain(lang === 'fr' ? '249 L par jour à 100 m' : '249 L a day at 100 m');
+      expect(text).not.toContain(str('statusNoDelivery', lang));
+      // another height: the answer was for 100 m, it goes
+      f.sim.set({ deliveryHead: 101 });
+      f.panel.tick(1, true);
+      expect(plain(f.root.textContent)).not.toContain(lang === 'fr' ? 'course 6,1 mm' : 'stroke 6.1 mm');
+    }
+  });
+
+  it('gives up when the site is changed while it searches', () => {
+    const f = at('en', 103); // a height nobody has solved yet: the search takes many frames
+    button(f.root, str('tuneAction', 'en')).click();
+    f.panel.tick(1 / 60);
+    f.sim.set({ deliveryHead: 110 });
+    f.panel.tick(1 / 60);
+    expect(frames(f)).toBe(0);
+    expect(f.sim.params.stroke).toBe(2.2);
+    expect(button(f.root, str('tuneAction', 'en')).disabled).toBe(false);
+  });
+
+  it('says why when it proposes nothing', () => {
+    const high = at('en', 150);
+    button(high.root, str('tuneAction', 'en')).click();
+    frames(high);
+    expect(plain(high.root.textContent)).toContain('No setting of this valve lifts water to 150 m');
+    const low = at('en', 12);
+    button(low.root, str('tuneAction', 'en')).click();
+    frames(low);
+    expect(plain(low.root.textContent)).toContain('under twice the fall');
+    expect(low.sim.params.stroke).toBe(2.2);
+  });
+
+  it('the calculator names what its textbook figure assumes, beside what the simulated ram does on the same site', () => {
+    const f = at('en', 100);
+    const textbook = 'Textbook delivery (η 0.60)';
+    const live = plain(str('sizeDeliveryLive', 'en'));
+    expect(specs(f.root)[textbook]).toBe('486 L/day');
+    expect(specs(f.root)[live]).toBe('0 L/day');
+    expect(f.root.textContent).toContain(str('sizeAssumption', 'en'));
+    expect(f.root.textContent).not.toContain('simulation’s η');
+    button(f.root, str('tuneAction', 'en')).click();
+    frames(f);
+    f.panel.tick(1, true);
+    expect(specs(f.root)[textbook]).toBe('486 L/day');
+    expect(specs(f.root)[live]).toBe('249 L/day');
+    // another site in the simulation than in the calculator: no line that would mix the two
+    f.sim.set({ deliveryHead: 80 });
+    f.panel.tick(1, true);
+    expect(specs(f.root)[live]).toBeUndefined();
+  });
+
+  it('at the video’s site the live line reads what the simulation reads, 500 L a day, not 563', () => {
+    const f = open('en');
+    const live = specs(f.root)[plain(str('sizeDeliveryLive', 'en'))];
+    expect(live).toBe(`${Math.round(f.sim.state.deliveredPerDay)} L/day`);
+    expect(Math.abs(f.sim.state.deliveredPerDay - 500)).toBeLessThan(5);
+  });
+});
+
 describe('the curves are computed a few milliseconds at a time', () => {
   it('start at once the first time and finish within a few seconds of frames, with the placeholder in between', () => {
     const { panel, root } = open();
