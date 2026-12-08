@@ -499,3 +499,113 @@ describe('the part-test lines', () => {
     installFakeDom();
   });
 });
+
+describe('what the review of 8/12 found in the panel', { timeout: 60000 }, () => {
+  const plain = (text: string): string => text.replace(/[  ]/g, ' ');
+  const busy = (f: Fixture) => (f.panel as unknown as { tuning: unknown }).tuning !== null;
+  const run = (f: Fixture): void => {
+    for (let n = 0; busy(f) && n < 5000; n++) f.panel.tick(1 / 60);
+    f.panel.tick(1, true);
+  };
+  const at = (patch: Parameters<RamSim['set']>[0] = {}): Fixture => {
+    const sim = new RamSim('valve-1');
+    sim.set(patch);
+    sim.solve();
+    sim.set({});
+    return open('en', sim);
+  };
+  const press = (f: Fixture, label: string) => button(f.root, str(label, 'en')).click();
+  const text = (f: Fixture) => plain(f.root.textContent);
+  const has = (f: Fixture, key: string) => text(f).includes(plain(str(key, 'en')));
+
+  it('at 125 m the answer of 6 L is not contradicted', () => {
+    const f = at({ deliveryHead: 125 });
+    press(f, 'tuneAction');
+    run(f);
+    expect(text(f)).toContain('6 L a day at 125 m');
+    expect(has(f, 'statusNoDelivery')).toBe(false);
+  });
+
+  it('once the search has found nothing, the status no longer sends back to the button', () => {
+    const f = at({ deliveryHead: 140 });
+    expect(has(f, 'statusNoDeliveryTry')).toBe(true);
+    press(f, 'tuneAction');
+    run(f);
+    expect(has(f, 'statusNoDelivery')).toBe(true);
+    expect(has(f, 'statusNoDeliveryTry')).toBe(false);
+  });
+
+  it.each([
+    ['a scenario', 'scenarioHeavyWeight', { stroke: 2.2, counterweight: 720 }],
+    ['a preset', 'presetValve1', { stroke: 2.2, counterweight: 360 }],
+  ])('%s chosen during the search keeps its own setting', (_, chip, setting) => {
+    const f = at({ deliveryHead: 107 });
+    press(f, 'tuneAction');
+    f.panel.tick(1 / 60);
+    const label = plain(str(chip, 'en'));
+    buttons(f.root)
+      .find((b) => plain(b.textContent) === label)!
+      .click();
+    run(f);
+    expect(f.sim.params).toMatchObject(setting);
+  });
+
+  it('a weight moved during the search keeps the visitor’s weight', () => {
+    const f = at({ deliveryHead: 108 });
+    press(f, 'tuneAction');
+    f.panel.tick(1 / 60);
+    f.sim.set({ counterweight: 500 });
+    run(f);
+    expect(f.sim.params.counterweight).toBe(500);
+  });
+
+  it('drops the caption of a scenario after tuning, but not the one that asks for it', () => {
+    for (const [id, kept] of [
+      ['plastic-pipe', false],
+      ['water-logged', false],
+      ['high-lift', true],
+    ] as const) {
+      const f = at();
+      const label = plain(str(SCENARIO_KEYS[id], 'en'));
+      buttons(f.root)
+        .find((b) => plain(b.textContent) === label)!
+        .click();
+      press(f, 'tuneAction');
+      run(f);
+      expect(has(f, SCENARIO_CAPTION_KEYS[id]), id).toBe(kept);
+    }
+  });
+
+  it('writes no daily figure for a ram that does not deliver it', () => {
+    const f = at();
+    press(f, 'tuneAction');
+    run(f);
+    expect(text(f)).toContain('786 L a day');
+    f.sim.setDriveGate(false);
+    f.panel.tick(1, true);
+    expect(text(f)).not.toContain('786 L a day');
+    expect(text(f)).toContain('The ram is stopped');
+  });
+
+  it('on the video’s site, sets the model’s figure beside the real 500 L', () => {
+    const f = at();
+    press(f, 'tuneAction');
+    run(f);
+    expect(text(f)).toContain('The real ram delivers about 500 L a day at 65 m');
+    const higher = at({ deliveryHead: 86 });
+    press(higher, 'tuneAction');
+    run(higher);
+    expect(text(higher)).not.toContain('The real ram delivers about');
+    expect(has(higher, 'tuneHint')).toBe(true);
+  });
+
+  it('says what the simulation could not take from the calculator, and still shows its ram', () => {
+    const f = at();
+    (f.panel as unknown as { size: { source: number } }).size.source = 60;
+    press(f, 'sizeApply');
+    f.panel.tick(1, true);
+    expect(f.sim.params.sourceFlow).toBe(40);
+    expect(text(f)).toContain('Values used: Spring flow = 40.0 L/min');
+    expect(text(f)).toContain(plain(str('sizeDeliveryLive', 'en')));
+  });
+});

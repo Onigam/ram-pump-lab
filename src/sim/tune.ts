@@ -8,16 +8,17 @@ import type { Means } from './types';
 // The grid is the one of the film « How high can a pump with no motor push water? » (its run B): every stroke by 0.1 mm
 // and every weight by 20 g, over the whole range of the sliders. Solving all of it takes some 3 900 solves, too many for
 // a phone. Two properties of the model make most of them useless (checked against the whole grid on many sites,
-// tune.test.ts and docs/physics.md §9):
+// tune.test.ts and docs/physics.md §12):
 //  - at a given weight, the water taken grows with the stroke, so the longest stroke the spring can feed is found by
 //    bisection, and it is the one that delivers most;
 //  - a heavier weight never allows a longer stroke, so the search of one weight starts where the previous one ended.
 // About a hundred solves are left, with the same answer.
 //
-// One thing the search must not do: look for a setting where the model itself fails. Below twice the fall, some short
-// strokes with a heavy weight give more energy than the water brings (efficiency up to 1.9, docs/physics.md §7), and a
-// search for « the most water » goes straight to them. Nothing is proposed there (`TUNE_MIN_HEAD_RATIO`), and no setting
-// above an efficiency of 1 is ever kept.
+// One thing the search must not do: look for a setting where the model itself fails. Up to twice the fall, and at twice
+// itself, some hand settings give more energy than the water brings (efficiency up to 2.3, docs/physics.md §7), and a
+// search for « the most water » goes straight to them. Nothing is proposed under twice the fall (`TUNE_MIN_HEAD_RATIO`),
+// and no setting above an efficiency of 1 is ever kept. That keeps the impossible ones out, not the doubtful ones: at
+// twice the fall with a very short drive pipe the answer can still reach 0.91.
 
 /** Stroke step of the search, mm (the step of the slider). */
 export const TUNE_STROKE_STEP = RANGES.stroke.step;
@@ -32,6 +33,12 @@ export const TUNED_REACH_M = 120;
 
 /** Lowest H/h the search accepts: under it the model is not reliable (see the head of this file). */
 export const TUNE_MIN_HEAD_RATIO = 2;
+
+/**
+ * What the lab counts as nothing delivered, L/min: under half a litre a day, which the screens write « 0 L ». The alarms
+ * of the engine and this search use the same figure, so that no screen gives a quantity and calls it nothing.
+ */
+export const NOTHING_DELIVERED = 0.5 / 1440;
 
 /** A valve setting. */
 export interface ValveSetting {
@@ -50,7 +57,7 @@ export interface TunedValve extends ValveSetting {
 
 /**
  * The search itself, one solve at a time: it yields the setting it wants solved, receives the cycle averages and, at the
- * end, returns the best setting, or null when no setting delivers any water without taking more than `sourceFlow`
+ * end, returns the best setting, or null when no setting delivers half a litre a day without taking more than `sourceFlow`
  * (L/min). Whoever drives it decides how fast the solves are done (at once, or a few milliseconds per frame).
  */
 export function* tuneSearch(sourceFlow: number): Generator<ValveSetting, TunedValve | null, Means> {
@@ -90,7 +97,8 @@ export function* tuneSearch(sourceFlow: number): Generator<ValveSetting, TunedVa
       k = below;
     }
     top = k;
-    if (!means.valveStuckShut && means.etaD <= 1 && means.deliveredFlow > (best?.deliveredFlow ?? 0))
+    const delivers = !means.valveStuckShut && means.deliveredFlow >= NOTHING_DELIVERED;
+    if (delivers && means.etaD <= 1 && means.deliveredFlow > (best?.deliveredFlow ?? 0))
       best = { ...at(k), deliveredFlow: means.deliveredFlow, driveFlow: means.driveFlow };
     counterweight += TUNE_WEIGHT_STEP;
   }

@@ -3,8 +3,8 @@
 // warnings. The rules come from the sources of docs/research.md (§2, K17–K21) and are labelled below, except one that is
 // the model's own:
 //   S4 = NC State Extension, Hydraulic Ram Pumps (the rules and table 2);  S6 = Wikipedia (3–7 × the fall, 60 % efficiency);
-//   H/h above ≈ 12 = the cutoff of the lab's model for the n°1 valve as calibrated, not a rule of the sources (which give
-//   performance for larger ratios): see HEAD_RATIO_MAX.
+//   H/h above ≈ 12 = where the n°1 valve as calibrated stops on the video's 7.5 m fall, not a rule of the sources (which
+//   give performance for larger ratios) nor true of another fall: see HEAD_RATIO_MAX.
 // Nothing here is a design for building a ram: the numbers are the sources' orders of magnitude.
 
 /** US gallon, L (exact: 231 cubic inches). The sources give US units: conversions are explicit. */
@@ -79,9 +79,10 @@ export const LENGTH_RATIO_S4 = 5;
 /** Usual range of the drive pipe length as a multiple of the fall (S6, K20: 3 to 7). */
 export const LENGTH_RATIO_USUAL: readonly [number, number] = [3, 7];
 /**
- * Above this H/h the model's ram is asked too much. The model's own cutoff, not a source's rule: the n°1 valve as
- * calibrated delivers nothing from H/h ≈ 11.5 (86 m), tuned again it reaches about 16 (tune.ts), while NC State lists ratios up to 100 and Practical Action gives
- * performance up to 20 for commercial rams. Rounded to 12 (docs/physics.md §7).
+ * Above this H/h the calculator flags a high lift. It is not a limit: 12 is where the n°1 valve as calibrated stops on
+ * the video's 7.5 m of fall (86 m, H/h ≈ 11.5). The same setting stops near 16 times a 5 m fall and 6 times a 15 m one;
+ * tuned again it goes further (tune.ts); NC State lists ratios up to 100 and Practical Action gives performance up to 20
+ * for commercial rams (docs/physics.md §7). So no text may give 12 as a general rule.
  */
 export const HEAD_RATIO_MAX = 12;
 /** Below this H/h the recoil of the model is too weak to reopen the waste valve: the ram stays shut (physics.md §7). */

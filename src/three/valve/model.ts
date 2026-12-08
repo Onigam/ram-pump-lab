@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '@onigam/lab-kit/three';
 import type { RamState } from '../../sim/types';
+import { VALVE } from '../dims';
 import { DEG } from '../common';
 import type { CutKit, Poly } from '../cut';
 import { dynamic } from '../merge';
@@ -88,6 +89,13 @@ export interface WasteValveModel {
   travel(): number;
   /** `frozen`: the host is exploded or incomplete, so the valve is held open and the water is hidden. */
   update(s: RamState, dt: number, frozen: boolean): void;
+  /**
+   * The mass on the stem, g: the weight is the same bar cut to the length of that mass, and the lock nut comes down onto it.
+   * Drawn from a fifth of the bar to the whole bar (`VALVE.counterweightGrams`): the rod has no room for a longer one.
+   */
+  setCounterweight(grams: number, dt?: number): void;
+  /** Length of the weight as drawn, m (tests). */
+  weightLength(): number;
 }
 
 export function createWasteValveModel(opts: WasteValveOpts): WasteValveModel {
@@ -142,8 +150,28 @@ export function createWasteValveModel(opts: WasteValveOpts): WasteValveModel {
   let lastTravel = -1;
   let travel = G.DEFAULT_TRAVEL;
 
+  // ---- the weight follows its mass (film need 9): the bar is cut shorter, the lock nut stays on it
+  const weightBody = parts.counterweight.getObjectByName('counterweight-body')!;
+  const lockBody = parts['lock-nut'].getObjectByName('lock-nut-body')!;
+  const lockAnchor = parts['lock-nut'].getObjectByName('lock-nut-stack-anchor')!;
+  const lockAnchorY = lockAnchor.children.map((c) => c.position.y);
+  let weightK = 1;
+  function setCounterweight(grams: number, dt = Infinity): void {
+    const target = clamp(grams / VALVE.counterweightGrams, 0.2, 1);
+    const k = dt === Infinity ? 1 : 1 - Math.exp(-Math.max(dt, 0) / 0.12);
+    weightK += (target - weightK) * k;
+    if (Math.abs(target - weightK) < 1e-4) weightK = target;
+    const cut = VALVE.counterweightLength * (1 - weightK);
+    weightBody.scale.y = weightK;
+    lockBody.position.y = G.LOCK_NUT_Y - cut;
+    lockAnchor.children.forEach((c, i) => (c.position.y = lockAnchorY[i] - cut));
+    // the label of the weight stays at mid-height of what is drawn
+    rig.anchors.counterweight.position.y = G.WEIGHT_Y + (VALVE.counterweightLength * weightK) / 2;
+  }
+
   function update(s: RamState, dt: number, frozen: boolean): void {
     const k = (tau: number) => 1 - Math.exp(-Math.max(dt, 0) / tau);
+    if (Number.isFinite(s.counterweight)) setCounterweight(s.counterweight, dt);
     // the state jumps in about a frame: a short smoothing keeps the slam and the reopening readable
     const targetW = frozen ? 1 : clamp(s.wasteValve, 0, 1);
     visW += (targetW - visW) * k(targetW < visW ? VALVE_CLOSE_TAU : VALVE_OPEN_TAU);
@@ -177,6 +205,8 @@ export function createWasteValveModel(opts: WasteValveOpts): WasteValveModel {
     root,
     assembly,
     parts,
+    setCounterweight,
+    weightLength: () => VALVE.counterweightLength * weightK,
     anchors: rig.anchors,
     rig,
     water: waterRoot,

@@ -621,6 +621,11 @@ export const VALVE = {
   counterweightDiameter: 0.031,
   /** derived: 360 g (physics preset valve n°1) of steel (7 850 kg/m³) in a Ø 31 mm bar = 60 mm. */
   counterweightLength: 0.06,
+  /**
+   * estimate (`counterweightDiameter`, `counterweightLength`): mass of the weight as drawn, g (a steel bar of `counterweightDiameter` by `counterweightLength`, 7,850 kg/m3, gives
+   * 355 g: the 360 g the simulation is calibrated on for valve n°1). A lighter weight is the same bar cut shorter.
+   */
+  counterweightGrams: 360,
   /** The 3D draws the real stroke (RamState.stroke, mm) multiplied by this factor, so a 2.2 mm stroke stays visible. */
   strokeVisualScale: 4,
   /** Diameter of the through hole of the base plate (the water inlet). derived: the "26" of the 26×34 fittings (K7). */

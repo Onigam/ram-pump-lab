@@ -34,10 +34,11 @@ function alarmLabel(sim: RamSim, key: AlarmKey): string {
   const s = sim.state;
   const text = t(`alarm_${key}` as UiKey);
   switch (key) {
+    // the ratio stays on one line in a narrow chip
     case 'pipeShort':
-      return `${text} (L/h = ${num(s.lengthRatio, 1)})`;
+      return `${text} (L/h\u00a0=\u00a0${num(s.lengthRatio, 1)})`;
     case 'headHigh':
-      return `${text} (H/h = ${num(s.liftRatio, 1)})`;
+      return `${text} (H/h\u00a0=\u00a0${num(s.liftRatio, 1)})`;
     case 'tankLow':
       return `${text} (${num(Math.ceil(s.hoursToEmpty))} h)`;
     default:

@@ -474,8 +474,8 @@ export const LESSONS: Lesson[] = [
         'The **spring flow** chooses the size of the ram. For a 1″ ram, NC State asks for at least **{minFlow1in} L/min**; the video’s spring gives {source}, that is {sourcePct}% of that minimum. The author brought the consumption below the spring’s flow by moving to a smaller valve.',
       ),
       lx(
-        'Ici, l’eau monte {liftRatio} fois la chute : c’est le **rapport H/h**. Dans le modèle, le n°1 tel que réglé refoule {perDay} L par jour à {lift} m, rien dès {zeroHead} m (H/h ≈ {zeroRatio}). Réglé de nouveau, il monte {tunedDay} L à {tunedHead} m. Practical Action cite des béliers jusqu’à H/h = {headRatioMax}. Voyez « Trop haut pour ce réglage ».',
-        'Here the water rises {liftRatio} times the fall: that is the **H/h ratio**. In the model, the No. 1 as set delivers {perDay} L a day at {lift} m, nothing from {zeroHead} m (H/h ≈ {zeroRatio}). Tuned again, it lifts {tunedDay} L to {tunedHead} m. Practical Action cites rams up to H/h = {headRatioMax}. See “Too high for this setting”.',
+        'Ici, l’eau monte {liftRatio} fois la chute : c’est le **rapport H/h**. Dans le modèle, le n°1 tel que réglé refoule {perDay} L par jour à {lift} m, rien dès {zeroHead} m (H/h ≈ {zeroRatio} ici). Réglé de nouveau, il monte {tunedDay} L à {tunedHead} m. Practical Action cite des béliers jusqu’à H/h = {headRatioMax}. Voyez « Trop haut pour ce réglage ».',
+        'Here the water rises {liftRatio} times the fall: that is the **H/h ratio**. In the model, the No. 1 as set delivers {perDay} L a day at {lift} m, nothing from {zeroHead} m (H/h ≈ {zeroRatio} here). Tuned again, it lifts {tunedDay} L to {tunedHead} m. Practical Action cites rams up to H/h = {headRatioMax}. See “Too high for this setting”.',
       ),
       lx(
         'Le **rendement** est la part de l’énergie de la chute qui se retrouve dans l’eau montée. Celui d’**Aubuisson**, η = q·H/(Q·h), la compare à celle de toute l’eau prise : {etaD} pour le n°1 du modèle, {etaTypical} en général (jusqu’à {etaMax}). Celui de **Rankine** ne compte que l’eau rejetée par le clapet de choc, celle qui travaille : {etaR} ici.',

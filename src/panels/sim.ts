@@ -14,11 +14,13 @@ import {
   type PanelController,
 } from '@onigam/lab-kit/ui';
 import { num, t, tf, type UiKey } from '../i18n/ui';
+import { FIG } from '../data/parts/site';
 import type { RamSim, TuneTask } from '../sim/engine';
 import { WAVE_SPEED } from '../sim/physics';
-import { CYCLE_PHASES, PRESET_IDS, RANGES, SCENARIO_IDS, VALVE_SETTINGS } from '../sim/presets';
+import { CYCLE_PHASES, PRESET_IDS, RANGES, SCENARIO_IDS, SOURCE_FLOW_TODAY, VALVE_SETTINGS } from '../sim/presets';
 import { nearestPipeSize, PIPE_SIZES, sizeRam, TYPICAL_ETA, type PipeSizeId, type SizingWarning } from '../sim/sizing';
 import type { TunedValve } from '../sim/tune';
+import { SITE } from '../three/dims';
 import type {
   CyclePhase,
   Means,
@@ -142,7 +144,11 @@ class ReadoutGrid {
 
   update(s: RamState): void {
     this.defs.forEach((d, i) => {
-      const text = num(d.value(s), d.digits);
+      // a small quantity never reads as zero: « 0,004 L/min » for 6 L a day, not « 0,00 »
+      const v = d.value(s);
+      let digits = d.digits;
+      while (v > 0 && Number(v.toFixed(digits)) === 0 && digits < d.digits + 2) digits += 1;
+      const text = num(v, digits);
       if (this.values[i].data !== text) this.values[i].data = text;
     });
   }
@@ -221,6 +227,8 @@ export class SimPanel implements PanelController {
   private sizeResult = h('div', {});
   /** The simulated delivery written in the result card (see `sizeLiveKey`). */
   private sizeShownLive: string | null = null;
+  /** The values the simulation's sliders could not take at the last « try it », as text. */
+  private sizeCut: string | null = null;
 
   constructor(private ctx: AppContext<RamSim>) {
     this.size = this.siteInputs();
@@ -326,6 +334,7 @@ export class SimPanel implements PanelController {
             class: 'part-chip',
             onclick: () => {
               this.scenario = null;
+              this.dropTune();
               sim.applyPreset(id);
               this.render();
             },
@@ -399,6 +408,7 @@ export class SimPanel implements PanelController {
               'aria-pressed': this.scenario === id ? 'true' : 'false',
               onclick: () => {
                 this.scenario = id;
+                this.dropTune();
                 sim.applyScenario(id);
                 this.render();
               },
@@ -518,10 +528,20 @@ export class SimPanel implements PanelController {
 
   // ------------------------------------------------------------------ tune the valve to the spring
 
+  /** Forget the search and its answer: the visitor has chosen something else. */
+  private dropTune(): void {
+    this.tuning = null;
+    this.tuned = null;
+  }
+
   private startTune(): void {
     if (this.tuning) return;
+    const sim = this.ctx.sim;
+    // the visitor takes the valve over: a scenario that was turning its nut stops, and its caption with it
+    sim.holdValve();
+    if (this.scenario === 'stroke-nut') this.scenario = null;
     this.tuned = null;
-    this.tuning = { task: this.ctx.sim.tuneTask(), site: tuneSite(this.ctx.sim.params) };
+    this.tuning = { task: sim.tuneTask(), site: this.tunedKey() };
     this.renderTune();
   }
 
@@ -530,8 +550,8 @@ export class SimPanel implements PanelController {
     const run = this.tuning;
     if (!run) return;
     const sim = this.ctx.sim;
-    if (tuneSite(sim.params) !== run.site) {
-      this.tuning = null; // the visitor changed the site meanwhile: the answer would be for another one
+    if (this.tunedKey() !== run.site) {
+      this.tuning = null; // the site or the valve was changed meanwhile: the visitor's choice stands
       this.renderTune();
       return;
     }
@@ -540,7 +560,11 @@ export class SimPanel implements PanelController {
     this.tuning = null;
     const found = run.task.result;
     const { deliveryHead: head, sourceFlow: source } = sim.params;
-    if (found) sim.setValve(found);
+    if (found) {
+      sim.setValve(found);
+      // a scenario's caption describes its own valve setting; the one of the high lift tells what tuning does
+      if (this.scenario !== 'high-lift') this.scenario = null;
+    }
     this.tuned = { found, lowHead: run.task.lowHead, key: this.tunedKey(), head, source };
     this.render();
   }
@@ -563,24 +587,47 @@ export class SimPanel implements PanelController {
       return;
     }
     const { found, lowHead, head, source } = this.tuned;
-    const text = found
-      ? tf('tuneDone', {
-          s: num(found.stroke, 1),
-          w: num(found.counterweight),
-          d: num(found.deliveredFlow * 1440),
-          head: num(head),
-          q: num(found.driveFlow, 2),
-          src: num(source, 1),
-        })
-      : tf(lowHead ? 'tuneLowHead' : 'tuneNone', { head: num(head), src: num(source, 1) });
-    fill(
-      this.tuneNote,
+    const callout = (ok: boolean, text: string) =>
       h(
         'div',
-        { class: `callout ${found ? 'callout--tip' : 'callout--warn'}` },
-        icon(found ? ICONS.ok : ICONS.warn, 16),
+        { class: `callout ${ok ? 'callout--tip' : 'callout--warn'}` },
+        icon(ok ? ICONS.ok : ICONS.warn, 16),
         h('span', {}, text),
-      ),
+      );
+    if (!found) {
+      fill(
+        this.tuneNote,
+        callout(false, tf(lowHead ? 'tuneLowHead' : 'tuneNone', { head: num(head), src: num(source, 1) })),
+      );
+      return;
+    }
+    const { state, params } = this.ctx.sim;
+    const said = found.deliveredFlow * 1440;
+    const setting = { s: num(found.stroke, 1), w: num(found.counterweight) };
+    // the daily figure is written only while the ram does deliver it
+    if (state.status !== 'running') {
+      fill(this.tuneNote, callout(true, tf('tuneStopped', setting)));
+      return;
+    }
+    if (Math.abs(state.deliveredPerDay - said) > Math.max(1, 0.005 * said)) {
+      fill(this.tuneNote, callout(true, tf('tuneDrifted', setting)));
+      return;
+    }
+    const done = { ...setting, d: num(said), head: num(head), q: num(found.driveFlow, 2), src: num(source, 1) };
+    // on the video's own site, set the model's figure beside what the real ram does
+    const real = FIG.perDay[0];
+    const videoSite =
+      params.fall === SITE.fall && head === SITE.deliveryHead && source === SOURCE_FLOW_TODAY && said > real;
+    fill(
+      this.tuneNote,
+      callout(true, tf('tuneDone', done)),
+      videoSite
+        ? h(
+            'p',
+            { class: 'hint' },
+            tf('tuneAboveReal', { real: num(real), head: num(head), q0: num(FIG.drive1[0], FIG.drive1[1]) }),
+          )
+        : null,
     );
   }
 
@@ -825,6 +872,7 @@ export class SimPanel implements PanelController {
     ) =>
       kitSlider(t(label), inputs[key], min, max, step, fmt, (v) => {
         inputs[key] = v;
+        this.sizeCut = null;
         this.renderSize();
       });
     const el = this.collapsible(
@@ -879,6 +927,13 @@ export class SimPanel implements PanelController {
                 sourceFlow: inputs.source,
                 driveLength: inputs.length,
               });
+              // the simulation's sliders stop short of some sites: say what was cut, and describe what runs
+              const took = this.siteInputs();
+              const cut: string[] = [];
+              if (took.source !== inputs.source) cut.push(`${t('sourceFlow')} = ${num(took.source, 1)} L/min`);
+              if (took.length !== inputs.length) cut.push(`${t('sizeLength')} = ${num(took.length)} m`);
+              Object.assign(inputs, { source: took.source, length: took.length });
+              this.sizeCut = cut.length ? cut.join(', ') : null;
               this.render();
             },
           },
@@ -970,6 +1025,7 @@ export class SimPanel implements PanelController {
           ),
       h('dl', { class: 'specs' }, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
       h('p', { class: 'hint' }, t('sizeAssumption')),
+      this.sizeCut ? h('p', { class: 'hint' }, tf('sizeClamped', { list: this.sizeCut })) : null,
       ...r.warnings
         .map(warnText)
         .map((w) => (w ? callout(w.warn ? 'callout--warn' : 'callout--tip', w.text, w.warn) : null)),
@@ -1018,7 +1074,11 @@ export class SimPanel implements PanelController {
         ),
       );
     } else if (s.alarms.includes('noDelivery')) {
-      fill(this.status, warn(t('statusNoDelivery')));
+      const answered = this.tuned !== null && !this.tuned.found && this.tuned.key === this.tunedKey();
+      fill(
+        this.status,
+        warn(answered ? t('statusNoDelivery') : `${t('statusNoDelivery')} ${t('statusNoDeliveryTry')}`),
+      );
     } else if (s.tankDrainOpen && s.tankLitres > 0) {
       fill(this.status, note(`${t('statusDrain')} ${duration(s.hoursToEmpty)}.`));
     } else if (Number.isFinite(s.hoursToEmpty)) {

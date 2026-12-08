@@ -244,6 +244,8 @@ export interface RamState {
   /** L/h, the drive pipe length ratio (3 to 7 recommended, K20). */
   lengthRatio: number;
   stroke: number;
+  /** Counterweight on the stem, g: the 3D draws the weight from it. */
+  counterweight: number;
   valve: ValveId;
 
   alarms: AlarmKey[];

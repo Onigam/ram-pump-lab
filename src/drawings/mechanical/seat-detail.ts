@@ -349,8 +349,8 @@ function render(): Drawing {
     p.text(
       [X(MODEL.springLimitStroke) + 2, yb - 1.4],
       l(
-        `dès ${nFr(MODEL.springLimitStroke, 1)} : toute la source (7,5 L/min)`,
-        `from ${nEn(MODEL.springLimitStroke, 1)}: the whole spring (7.5 L/min)`,
+        `dès ${nFr(MODEL.springLimitStroke, 1)} (${WEIGHT} g) : toute la source (7,5 L/min)`,
+        `from ${nEn(MODEL.springLimitStroke, 1)} (${WEIGHT} g): the whole spring (7.5 L/min)`,
       ),
       { size: 1.75, baseline: 'middle', anchor: 'start' },
     );

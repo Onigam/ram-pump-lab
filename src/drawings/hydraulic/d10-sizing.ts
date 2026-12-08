@@ -256,10 +256,9 @@ function rules(p: View): void {
     },
   });
   gauge(p, 232, 132, 160, {
-    title: l('Hauteur de refoulement, en multiples de la chute : H/h', 'Delivery head, in multiples of the fall: H/h'),
+    title: l('Hauteur H/h, pour les 7,5 m de chute de la vidéo', 'Head H/h, on the video’s 7.5 m fall'),
     max: 18,
     ticks: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18],
-    over: tunedRatio,
     marks: [
       // right of its mark: on the left, the copper marker of the lab (8.7) covers it
       { v: 10, label: l('vidéo ≈ 10', 'video ≈ 10'), kind: 'R', left: false, row: 0 },
@@ -286,7 +285,10 @@ function rules(p: View): void {
     152.4,
     'M',
     cat(
-      l('modèle, réglage d’ouverture : rien dès H = ', 'model, opening setting: nothing from H = '),
+      l(
+        'modèle, 7,5 m de chute, réglage d’ouverture : rien dès H = ',
+        'model, 7.5 m fall, opening setting: nothing from H = ',
+      ),
       nf(lim.headCeiling, 0),
       ' m (H/h = ',
       nf(openRatio, 1),
@@ -309,8 +311,8 @@ function rules(p: View): void {
     380,
     cat(
       l(
-        'Règles des sources : conduite motrice d’au moins 5 fois la chute (NC State), usuellement 3 à 7 fois (Wikipédia), 3 à 5 fois (un article de presse) ; longueur sur diamètre de 150 à 1 000 (NITK). Hauteur de refoulement : la vidéo dit qu’un mètre de chute en lève environ dix. Dans le modèle, le clapet n°1 tel que le labo s’ouvre ne refoule plus au-delà de ≈ ',
-        'Rules from the sources: a drive pipe at least 5 times the fall (NC State), usually 3 to 7 times (Wikipedia), 3 to 5 times (a press article); length over diameter from 150 to 1,000 (NITK). Delivery head: the video says one metre of fall lifts about ten. In the model, valve No. 1 as the lab opens stops delivering beyond ≈ ',
+        'Règles des sources : conduite motrice d’au moins 5 fois la chute (NC State), usuellement 3 à 7 fois (Wikipédia), 3 à 5 fois (un article de presse) ; longueur sur diamètre de 150 à 1 000 (NITK). Hauteur de refoulement : la vidéo dit qu’un mètre de chute en lève environ dix. Dans le modèle, avec les 7,5 m de chute de la vidéo, le clapet n°1 tel que le labo s’ouvre ne refoule plus au-delà de ≈ ',
+        'Rules from the sources: a drive pipe at least 5 times the fall (NC State), usually 3 to 7 times (Wikipedia), 3 to 5 times (a press article); length over diameter from 150 to 1,000 (NITK). Delivery head: the video says one metre of fall lifts about ten. In the model, with the video’s 7.5 m fall, valve No. 1 as the lab opens stops delivering beyond ≈ ',
       ),
       nf(openRatio, 1),
       l(
@@ -319,8 +321,8 @@ function rules(p: View): void {
       ),
       nf(tunedRatio, 0),
       l(
-        ' fois. Practical Action donne des performances de béliers du commerce jusqu’à H/h = 20 : la limite dépend du réglage et de la taille.',
-        ' times. Practical Action gives performance of commercial rams up to H/h = 20: the limit depends on the setting and the size.',
+        ' fois ; avec une autre chute, ces deux rapports changent. Practical Action donne des performances de béliers du commerce jusqu’à H/h = 20.',
+        ' times; with another fall both ratios change. Practical Action gives performance of commercial rams up to H/h = 20.',
       ),
     ),
     1.7,
@@ -329,8 +331,8 @@ function rules(p: View): void {
 
 const WARNINGS: Record<SizingWarning, L> = {
   headHigh: l(
-    'H/h au-delà d’environ 12 : rien avec le réglage d’ouverture',
-    'H/h above about 12: nothing with the opening setting',
+    'H/h au-delà d’environ 12 : grande hauteur pour la chute',
+    'H/h above about 12: a high lift for the fall',
   ),
   headLow: l('H/h trop petit : moins de 1,5', 'H/h too low: under 1.5'),
   lengthShort: l('conduite trop courte : moins de 3 × h', 'pipe too short: under 3 × h'),
@@ -360,8 +362,9 @@ function example(
     val(p, x + w - 49, ry + 0.2, kind, result, { size: 1.8, bold: true, color: ok === false ? COLORS.red : undefined });
   };
   const e = r.delivery;
-  // under the limit of the opening valve setting (86 m on the video's site), nothing to say; above it, tune the valve
+  // the limit of the opening valve setting (86 m) belongs to the video's fall: no verdict on another one
   const openRatio = Math.round(workingLimits().headCeiling) / SITE.fall;
+  const videoFall = input.fall === SITE.fall;
   const opens = r.liftRatio < openRatio;
   line(
     0,
@@ -369,10 +372,14 @@ function example(
     cat('H/h = ', nf(input.deliveryHead, 0), ' / ', nf(input.fall, 1)),
     cat(
       nf(r.liftRatio, 1),
-      opens ? cat(' < ', nf(openRatio, 1), l(' : ok', ': ok')) : l(' : clapet à régler', ': tune the valve'),
+      !videoFall
+        ? l(' fois la chute', ' times the fall')
+        : opens
+          ? cat(' < ', nf(openRatio, 1), l(' : ok', ': ok'))
+          : l(' : clapet à régler', ': tune the valve'),
     ),
     'D',
-    opens,
+    videoFall ? opens : undefined,
   );
   line(
     1,
@@ -528,8 +535,8 @@ export const sizingTable: DrawingSheet = {
   group: 'hydraulic',
   title: l('Dimensionnement : tableau, règles, exemple', 'Sizing: table, rules, worked example'),
   description: l(
-    'Le tableau de NC State Extension relie la taille de la conduite motrice au débit minimal de la source et au pompage maximal ; les unités américaines y sont converties et écrites. Le bélier de 1″ du labo y est placé avec sa source de 7,5 L/min, qui n’en donne qu’un tiers du minimum. Les règles de longueur (au moins 5 × h) et les limites de hauteur du modèle (H/h) sont tracées en jauges, puis deux exemples sont calculés avec les fonctions du calculateur de la simulation : le site de la vidéo et un site où la source suffit.',
-    'The NC State Extension table links the drive pipe size to the minimum spring flow and the maximum pumping; its US units are converted and written out. The lab’s 1″ ram is placed on it with its 7.5 L/min spring, which gives only a third of the minimum. The rules of length (at least 5 × h) and the model’s limits of head (H/h) are drawn as gauges, then two examples are computed with the functions of the simulation’s calculator: the video’s site and a site where the spring is enough.',
+    'Le tableau de NC State Extension relie la taille de la conduite motrice au débit minimal de la source et au pompage maximal ; les unités américaines y sont converties et écrites. Le bélier de 1″ du labo y est placé avec sa source de 7,5 L/min, qui n’en donne qu’un tiers du minimum. Les règles de longueur (au moins 5 × h) et les limites de hauteur du modèle pour la chute de la vidéo (H/h) sont tracées en jauges, puis deux exemples sont calculés avec les fonctions du calculateur de la simulation : le site de la vidéo et un site où la source suffit.',
+    'The NC State Extension table links the drive pipe size to the minimum spring flow and the maximum pumping; its US units are converted and written out. The lab’s 1″ ram is placed on it with its 7.5 L/min spring, which gives only a third of the minimum. The rules of length (at least 5 × h) and the model’s limits of head on the video’s fall (H/h) are drawn as gauges, then two examples are computed with the functions of the simulation’s calculator: the video’s site and a site where the spring is enough.',
   ),
   scene: 'ram',
   parts: ['ram', 'inlet-flange', 'inlet-valve'],

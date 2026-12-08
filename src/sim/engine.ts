@@ -34,7 +34,7 @@ import {
   type ScheduledEvent,
 } from './presets';
 import { idleQueue, SolveCache } from './sweep-cache';
-import { TUNE_MIN_HEAD_RATIO, tuneSearch, type TunedValve, type ValveSetting } from './tune';
+import { NOTHING_DELIVERED, TUNE_MIN_HEAD_RATIO, tuneSearch, type TunedValve, type ValveSetting } from './tune';
 import type {
   AlarmKey,
   CyclePhase,
@@ -264,6 +264,7 @@ function emptyState(): RamState {
     liftRatio: 0,
     lengthRatio: 0,
     stroke: 0,
+    counterweight: 0,
     valve: 1,
     alarms: [],
   };
@@ -706,6 +707,11 @@ export class RamSim implements LabSim {
     };
   }
 
+  /** Drop the scripted events that turn the valve: the visitor takes it over (the stroke nut scenario). */
+  holdValve(): void {
+    this.events = this.events.filter((ev) => !touches(ev, { stroke: 0, counterweight: 0 }));
+  }
+
   /**
    * Set the stroke and the weight together and solve at once (also while paused). A ram that had stopped for lack of
    * water, or with its valve stuck shut, is restarted when the tank still holds water.
@@ -953,6 +959,7 @@ export class RamSim implements LabSim {
     s.liftRatio = p.deliveryHead / p.fall;
     s.lengthRatio = cfg.length / p.fall;
     s.stroke = p.stroke;
+    s.counterweight = p.counterweight;
     s.valve = p.valve;
     s.alarms = this.alarms();
   }
@@ -966,20 +973,21 @@ export class RamSim implements LabSim {
     else {
       if (s.driveFlow > p.sourceFlow + 1e-9 && s.tankLevel < 0.5) out.push('tankLow');
       if (m.valveStaysOpen) out.push('valveOpen');
-      else if (m.deliveredFlow < 0.01 && m.strokesPerMin > 0) out.push('noDelivery');
+      else if (m.deliveredFlow < NOTHING_DELIVERED && m.strokesPerMin > 0) out.push('noDelivery');
     }
     // a pipe too soft: the ram strikes and delivers nothing although a rigid pipe's surge (steel) would have lifted the water
     if (
       this.status === 'running' &&
       m.strokesPerMin > 0 &&
-      m.deliveredFlow < 0.01 &&
+      m.deliveredFlow < NOTHING_DELIVERED &&
       m.closingVelocity < s.minClosingVelocity &&
       m.closingVelocity >= minClosingVelocity(p.fall, p.deliveryHead, WAVE_SPEED.steel)
     )
       out.push('softPipe');
     if (s.lengthRatio < LENGTH_RATIO_ALARM) out.push('pipeShort');
     // too high for this valve setting: only while nothing arrives (a tuned valve still delivers up there)
-    if (this.status === 'running' && s.liftRatio > HEAD_RATIO_ALARM && m.strokesPerMin > 0 && m.deliveredFlow < 0.01)
+    const nothing = m.deliveredFlow < NOTHING_DELIVERED;
+    if (this.status === 'running' && s.liftRatio > HEAD_RATIO_ALARM && m.strokesPerMin > 0 && nothing)
       out.push('headHigh');
     if (this.airFraction < WATERLOGGED_AIR) out.push('waterLogged');
     if (p.snifterBlocked) out.push('snifterBlocked');

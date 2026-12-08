@@ -510,8 +510,8 @@ export const SITE_PARTS: PartInfo[] = [
     ),
     video: ['01:15', '02:01'],
     design: l(
-      'Plus fine que la conduite motrice, car elle ne porte qu’un petit débit sous haute pression. Ce qui compte est la hauteur, non la longueur : la vidéo rappelle que 1 m de chute remonte l’eau d’environ 10 m, quelle que soit la longueur du tuyau.',
-      'Thinner than the drive pipe, because it carries only a small flow at high pressure. What counts is the height, not the length: the video recalls that 1 m of fall lifts water about 10 m, whatever the length of the pipe.',
+      'Plus fine que la conduite motrice, car elle ne porte qu’un petit débit sous haute pression. Ce qui compte est la hauteur, non la longueur : la vidéo donne un ordre de grandeur, 1 m de chute pour environ 10 m de montée, quelle que soit la longueur du tuyau.',
+      'Thinner than the drive pipe, because it carries only a small flow at high pressure. What counts is the height, not the length: the video gives an order of magnitude, about 10 m of lift for 1 m of fall, whatever the length of the pipe.',
     ),
   },
   {

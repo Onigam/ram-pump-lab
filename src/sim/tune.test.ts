@@ -181,3 +181,47 @@ describe('« too high for this setting » is said only when nothing arrives', ()
     expect(sim.state.alarms).not.toContain('headHigh');
   });
 });
+
+describe(
+  'no quantity is delivered and called nothing: the search and the alarms count alike',
+  { timeout: 60000 },
+  () => {
+    const said = (sim: RamSim) => Math.round(sim.state.deliveredPerDay);
+
+    it.each<[string, Partial<RamParams>, number]>([
+      ['124 m', { deliveryHead: 124 }, 14],
+      ['125 m', { deliveryHead: 125 }, 6],
+      ['a 1 L/min spring', { sourceFlow: 1 }, 1],
+    ])('the tuned answer at %s (%o) gives %i L/day and no alarm says nothing arrives', (_, patch, litres) => {
+      const { sim } = tune(patch);
+      expect(said(sim)).toBe(litres);
+      expect(sim.state.alarms).not.toContain('noDelivery');
+      expect(sim.state.alarms).not.toContain('headHigh');
+    });
+
+    it('a hand setting too: the alarm lights exactly when the screens write 0 L', () => {
+      for (let head = 84; head <= 88; head += 0.1) {
+        const sim = ram({ deliveryHead: head });
+        expect(sim.state.alarms.includes('noDelivery'), `${head.toFixed(1)} m, ${sim.state.deliveredPerDay} L`).toBe(
+          said(sim) === 0,
+        );
+      }
+      for (const stroke of [1.4, 1.5, 1.6]) {
+        const sim = ram({ stroke });
+        expect(sim.state.alarms.includes('noDelivery'), `${stroke} mm`).toBe(said(sim) === 0);
+      }
+    });
+  },
+);
+
+describe('the visitor takes the valve over from a scenario', () => {
+  it('stops the scripted turns of the stroke nut', () => {
+    const sim = new RamSim();
+    sim.applyScenario('stroke-nut');
+    sim.holdValve();
+    const stroke = sim.params.stroke;
+    sim.set({ timeScale: 3600 });
+    for (let i = 0; i < 600; i++) sim.step(1 / 60);
+    expect(sim.params.stroke).toBe(stroke);
+  });
+});

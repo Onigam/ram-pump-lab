@@ -414,7 +414,6 @@ function rules(p: View): void {
     title: l('Hauteur de refoulement : H/h', 'Delivery head: H/h'),
     max: 18,
     ticks: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18],
-    over: tunedRatio,
     marks: [
       { v: 10, label: l('vidéo ≈ 10', 'video ≈ 10'), kind: 'R', left: true, row: 1 },
       {
@@ -462,8 +461,8 @@ function rules(p: View): void {
         l('Hauteur de refoulement : H/h = ', 'Delivery head: H/h = '),
         nf(r.liftRatio, 1),
         l(
-          ', sous le ≈ 10 que cite la vidéo ; le clapet n°1 tel que réglé ne refoule plus au-delà de ≈ ',
-          ', under the ≈ 10 the video quotes; valve No. 1 as set stops delivering beyond ≈ ',
+          ', sous le ≈ 10 que cite la vidéo ; sur ce site, le clapet n°1 tel que réglé ne refoule plus au-delà de ≈ ',
+          ', under the ≈ 10 the video quotes; on this site, valve No. 1 as set stops delivering beyond ≈ ',
         ),
         nf(lim.headCeiling, 0),
         ' m (H/h = ',
